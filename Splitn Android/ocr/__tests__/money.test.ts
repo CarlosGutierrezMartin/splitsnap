@@ -51,3 +51,15 @@ describe('findMoney', () => {
     expect(findMoney('REF 1234,5678')).toHaveLength(0);
   });
 });
+
+describe('findMoney con espacios del reconocedor', () => {
+  it('lee "6, 25" como 6,25 cuando el OCR mete un espacio tras la coma', () => {
+    const [match] = findMoney('RAC.1/2 MORCILLA ARTESANA 6, 25');
+    expect(match?.value).toBe(6.25);
+    expect(match?.raw).toBe('6, 25');
+  });
+
+  it('no convierte en precio una cantidad seguida de otra cosa', () => {
+    expect(findMoney('MESA 2, 4 PAX')).toHaveLength(0);
+  });
+});

@@ -196,8 +196,21 @@ function stripLeadingQuantity(
   return label;
 }
 
-function cleanName(raw: string): string {
+/**
+ * Corrige confusiones tipicas del reconocedor entre letras y cifras, solo
+ * donde el contexto no deja dudas:
+ *  - un cero entre dos letras es una O ("M0RCILLA");
+ *  - una O o una theta griega dentro de una cifra con decimales es un cero
+ *    ("DOBLE O,O" o "DOBLE θ,0" es la cerveza 0,0).
+ */
+function fixLookalikes(raw: string): string {
   return raw
+    .replace(/(?<=[A-Za-zÀ-ÿ])0(?=[A-Za-zÀ-ÿ])/g, 'O')
+    .replace(/(?<![A-Za-zÀ-ÿ])[0OθΘ][.,][0OθΘ](?![A-Za-zÀ-ÿ0-9])/g, (m) => m.replace(/[OθΘ]/g, '0'));
+}
+
+function cleanName(raw: string): string {
+  return fixLookalikes(raw)
     .replace(/[.…]{2,}/g, ' ')
     .replace(/^[\s|:/*-]+|[\s|:/*-]+$/g, '')
     .replace(/\s+/g, ' ')

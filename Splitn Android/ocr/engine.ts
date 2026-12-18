@@ -177,6 +177,12 @@ function toBoundingBox(poly: number[][]): OcrLine['box'] {
   return { x, y, width, height, centerY: y + height / 2 };
 }
 
+/** Copia el poligono solo si trae los cuatro vertices esperados. */
+function toPoly(poly: number[][]): OcrLine['poly'] {
+  if (poly.length !== 4) return undefined;
+  return poly.map((p) => [p[0]!, p[1]!] as [number, number]);
+}
+
 /**
  * Escanea una imagen de ticket y devuelve las lineas de texto detectadas.
  * No interpreta nada: la interpretacion es cosa de `parseReceipt`.
@@ -211,6 +217,7 @@ export async function scanReceipt(image: Blob): Promise<OcrOutput> {
         text: item.text.trim(),
         score: item.score,
         box: toBoundingBox(item.poly as unknown as number[][]),
+        poly: toPoly(item.poly as unknown as number[][]),
       }));
 
     return {

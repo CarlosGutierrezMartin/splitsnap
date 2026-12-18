@@ -5,6 +5,16 @@ export interface OcrLine {
   score: number;
   /** Caja normalizada a partir del poligono devuelto por el detector. */
   box: BoundingBox;
+  /**
+   * Los cuatro vertices que devuelve el detector, en el orden superior
+   * izquierdo, superior derecho, inferior derecho, inferior izquierdo.
+   *
+   * El detector ajusta un rectangulo girado a cada trozo de texto, asi que
+   * sus bordes dan la inclinacion real de esa linea. `deskew` lo usa para
+   * enderezar el ticket. Es opcional porque los datos de prueba antiguos y
+   * los tickets guardados no lo traen.
+   */
+  poly?: Array<[number, number]>;
 }
 
 export interface BoundingBox {
