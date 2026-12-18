@@ -520,5 +520,323 @@
     3.3
    ]
   ]
+ },
+ "ticket-13": {
+  "descripcion": "columnas importe y total, cantidad bajo el nombre al recortar",
+  "total": 120.6,
+  "items": [
+   [
+    "croquetas de ja",
+    1,
+    9.0
+   ],
+   [
+    "patatas 3 salsa",
+    1,
+    8.0
+   ],
+   [
+    "morcilla",
+    1,
+    9.0
+   ],
+   [
+    "coca cola",
+    3,
+    8.1
+   ],
+   [
+    "agua 1 L.",
+    1,
+    2.7
+   ],
+   [
+    "cafe solo",
+    4,
+    6.8
+   ],
+   [
+    "entrecot de ter",
+    1,
+    24.0
+   ],
+   [
+    "chuletillas de",
+    1,
+    19.0
+   ],
+   [
+    "secreto iberico",
+    2,
+    34.0
+   ]
+  ]
+ },
+ "ticket-14": {
+  "descripcion": "cantidad y precio delante del nombre (\"2 × 5,75 NOMBRE\")",
+  "total": 49.25,
+  "items": [
+   [
+    "20A.TALLARINES/FRITOS/A/LA/P",
+    2,
+    12.3
+   ],
+   [
+    "18.ARROZ CON TERNERA",
+    2,
+    11.5
+   ],
+   [
+    "50.TERNERA SALTEADA BROTES",
+    1,
+    7.75
+   ],
+   [
+    "22A.TALLARINES FRITOS CON TERNERA",
+    3,
+    17.55
+   ],
+   [
+    "BOLSA G 80%RECICLA",
+    1,
+    0.15
+   ]
+  ]
+ },
+ "ticket-15": {
+  "descripcion": "mismo formato que el 01, foto con poca luz",
+  "total": 306.9,
+  "items": [
+   [
+    "PAN Y SERVICIOS",
+    8,
+    9.6
+   ],
+   [
+    "JAMON DE BELLOTA",
+    1,
+    19.5
+   ],
+   [
+    "CALAMAR ROMANA",
+    1,
+    18.0
+   ],
+   [
+    "CROQUETAS",
+    1,
+    10.5
+   ],
+   [
+    "CHULETON DE CARNE",
+    7,
+    161.0
+   ],
+   [
+    "CHURRASCO",
+    1,
+    21.0
+   ],
+   [
+    "AGUA 1L",
+    2,
+    5.0
+   ],
+   [
+    "TERCIO",
+    8,
+    21.6
+   ],
+   [
+    "ARROZ CON LECHE",
+    3,
+    15.0
+   ],
+   [
+    "NATILLAS",
+    1,
+    5.0
+   ],
+   [
+    "CAFE",
+    3,
+    4.5
+   ],
+   [
+    "SERVICIO DE BARRA",
+    1,
+    16.2
+   ]
+  ]
+ },
+ "ticket-16": {
+  "descripcion": "columnas precio e importe, papel arrugado y \"TVA\" por \"IVA\"",
+  "total": 57.6,
+  "items": [
+   [
+    "CHULETON DE CARNE",
+    1,
+    28.0
+   ],
+   [
+    "DOBLE CERVEZA",
+    7,
+    20.3
+   ],
+   [
+    "TERCIO",
+    1,
+    2.9
+   ],
+   [
+    "REFRESCO",
+    1,
+    2.9
+   ],
+   [
+    "TINTO DE VERANO",
+    1,
+    3.5
+   ]
+  ]
+ },
+ "ticket-17": {
+  "descripcion": "importes con euro, impresos media linea por debajo del nombre",
+  "total": 65.0,
+  "items": [
+   [
+    "Mahou Tercio",
+    8,
+    23.2
+   ],
+   [
+    "Nachos",
+    1,
+    11.9
+   ],
+   [
+    "Pizza Barbacoa",
+    1,
+    16.95
+   ],
+   [
+    "Chicken Burger",
+    1,
+    12.95
+   ]
+  ]
+ },
+ "ticket-18": {
+  "descripcion": "cantidad impresa con decimales (\"2,00\")",
+  "total": 37.25,
+  "items": [
+   [
+    "Tinto Verano Limon",
+    2,
+    6.0
+   ],
+   [
+    "Aquarius Limon",
+    2,
+    5.8
+   ],
+   [
+    "Cheese Potatoes",
+    1,
+    8.95
+   ],
+   [
+    "Coca Cola Zero 350",
+    1,
+    2.9
+   ],
+   [
+    "Mahou Tercio",
+    2,
+    5.2
+   ],
+   [
+    "Tercio VICTORIA",
+    4,
+    8.4
+   ]
+  ]
+ },
+ "ticket-19": {
+  "descripcion": "papel curvado al sol, faltan casi todas las cantidades",
+  "total": 167.3,
+  "items": [
+   [
+    "ESTRELLA GALICIA",
+    3,
+    7.5
+   ],
+   [
+    "COCA BOTELLA",
+    7,
+    17.5
+   ],
+   [
+    "ZERO ZERO BOTELLA",
+    1,
+    2.5
+   ],
+   [
+    "AGUA 1L",
+    3,
+    7.5
+   ],
+   [
+    "RACION CALAMARES",
+    2,
+    30.0
+   ],
+   [
+    "PATATAS 2 HUEVOS CHORIZO",
+    2,
+    20.0
+   ],
+   [
+    "CHORIZO CRIOLLO",
+    1,
+    3.0
+   ],
+   [
+    "MILANESA. POLLO",
+    4,
+    40.0
+   ],
+   [
+    "MILANESA TERNERA",
+    1,
+    12.0
+   ],
+   [
+    "HAMBURGUESA CASA",
+    1,
+    10.0
+   ],
+   [
+    "HAMBURGUESA BACON & QUESO",
+    1,
+    8.0
+   ],
+   [
+    "PANERA GRANDE",
+    2,
+    4.0
+   ],
+   [
+    "CREPES CHOCO",
+    1,
+    4.0
+   ],
+   [
+    "CAFE CORTADO",
+    1,
+    1.3
+   ]
+  ],
+  "cantidadesIlegibles": true
  }
 }

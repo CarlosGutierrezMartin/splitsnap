@@ -77,6 +77,7 @@ export interface Translations {
     downloadingModel: string;
     downloadingHint: string;
     reading: string;
+    rechecking: string;
     failedTitle: string;
     failedBody: string;
   };

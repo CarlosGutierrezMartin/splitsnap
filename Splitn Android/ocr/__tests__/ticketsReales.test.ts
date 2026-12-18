@@ -6,7 +6,9 @@ import { parseReceipt } from '../parseReceipt';
 import type { OcrLine } from '../types';
 
 /**
- * Doce tickets reales de bares y restaurantes, fotografiados con el movil.
+ * Diecinueve tickets reales de bares y restaurantes, fotografiados con el
+ * movil. Los doce primeros sirvieron para ajustar el parser; del 13 en
+ * adelante llegaron despues y se usaron como prueba a ciegas.
  *
  * Las fixtures son la salida real de PP-OCRv5 en el navegador: la foto tal
  * cual ("foto") y, cuando la app propone recorte, la foto recortada
@@ -24,6 +26,12 @@ interface Expected {
   descripcion: string;
   total: number;
   items: Array<[string, number, number]>;
+  /**
+   * El OCR no llega a ver los numeros de cantidad (papel curvado y al sol):
+   * el importe y el total siguen siendo correctos, y la cantidad se corrige a
+   * mano en la revision. Se comprueba todo menos la cantidad.
+   */
+  cantidadesIlegibles?: boolean;
 }
 
 const esperado = JSON.parse(readFileSync(join(DIR, 'esperado.json'), 'utf8')) as Record<string, Expected>;
@@ -72,7 +80,7 @@ describe.each(casos)('$nombre', ({ lines, esperado: e }) => {
         .sort((a, b) => parecido(b.name, nombre) - parecido(a.name, nombre));
       const item = candidatos[0];
       expect(item && parecido(item.name, nombre) >= 0.5, `${nombre} ${importe}`).toBe(true);
-      expect(item!.quantity, nombre).toBe(cantidad);
+      if (!e.cantidadesIlegibles) expect(item!.quantity, nombre).toBe(cantidad);
       pendientes.splice(pendientes.indexOf(item!), 1);
     }
 

@@ -190,6 +190,11 @@ export function findFooterStart(rows: OcrLine[][], column: Column | null): numbe
     const text = normalize(rows[i]!.map((l) => l.text).join(' '));
     if (!findKeyword(text, FOOTER_MARKERS)) continue;
     if (moneyCellsOf(rows[i]!).length > 0) return i;
+    // Hay tickets que ponen el importe en la linea de abajo ("TOTAL
+    // IMPORTE" y debajo "120,60"). Sin esto la zona de articulos seguia
+    // abierta y el pago o el camarero entraban como platos.
+    const next = rows[i + 1];
+    if (next && moneyCellsOf(next).length > 0 && !/[A-Za-z]/.test(normalize(next.map((l) => l.text).join(' ')))) return i;
   }
   return -1;
 }

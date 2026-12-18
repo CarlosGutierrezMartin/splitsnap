@@ -1,6 +1,6 @@
 import type { OcrLine } from './types';
 
-import { analyzeLayout, findKeyword, moneyCellsOf, normalize, rowPriceIn, type Column, type Layout } from './layout';
+import { analyzeLayout, findKeyword, moneyCellsOf, normalize, rowPriceIn, type Column, type Layout, type MoneyCell } from './layout';
 import { deskew } from './deskew';
 import { buildVerdict, type Verdict } from './verdict';
 import type { ParsedItem } from '../types';
@@ -61,7 +61,7 @@ const NON_ITEM_KEYWORDS = [
   'DESCRIPCION', 'CONCEPTO', 'CANTIDAD', 'PRECIO', 'IMPORTE', 'UNIDADES',
   'P.V.P', 'PVP',
   'FACTURA', 'TICKET', 'SIMPLIFICADA', 'NIF', 'CIF', 'TELEFONO',
-  'FECHA', 'CAMARERO', 'CAJERO', 'TURNO', 'CLIENTE',
+  'FECHA', 'CAMARERO', 'CAJERO', 'EMPLEADO', 'ATENDIDO', 'ATENDIO', 'TURNO', 'CLIENTE',
   'GRACIAS', 'THANK', 'VISITA', 'VUELVA', 'RESUMEN', 'COPIA',
   'INCLUIDO', 'INCLUIDOS', 'INCL',
   'DIRECCION', 'AVENIDA', 'WWW', 'HTTP',
@@ -74,7 +74,7 @@ const NON_ITEM_KEYWORDS = [
  * hueco estrecho entre la columna de unidades y el nombre, y devuelve
  * "3COCA COLA" de una pieza. Que se pegue no puede costar la cantidad.
  */
-const QUANTITY_PATTERN = /^(\d{1,3}(?:[.,]\d{1,3})?)(\s*)(?:[xX*]|UDS?|UNIDS?)?[\s.)-]*/;
+const QUANTITY_PATTERN = /^(\d{1,3}(?:[.,]\d{1,3})?)(\s*)(?:[xX*×]|UDS?|UNIDS?)?[\s.)-]*/;
 
 /**
  * Lee la cantidad del texto. Algunos TPV la imprimen con decimales ("7,000")
@@ -86,6 +86,33 @@ function readQuantity(raw: string): { value: number; fractional: boolean } | nul
   if (!Number.isFinite(value) || value <= 0 || value > 99) return null;
   if (Number.isInteger(value)) return { value, fractional: false };
   return { value: 1, fractional: true };
+}
+
+/**
+ * La primera cifra con forma de importe es en realidad la cantidad cuando va
+ * al principio de la linea, delante del nombre, es un entero ("2,00",
+ * "4,000") y detras queda otro importe que hace de precio.
+ */
+function leadingQuantityCell(text: string, cells: MoneyCell[]): MoneyCell | null {
+  if (cells.length < 2) return null;
+  const first = cells[0]!;
+  const at = text.indexOf(first.raw);
+  if (at < 0) return null;
+  const hasLetters = (s: string) => /[A-Za-zÀ-ÿ]/.test(s);
+  if (hasLetters(text.slice(0, at))) return null;
+  if (!hasLetters(text.slice(at + first.raw.length))) return null;
+  if (!Number.isInteger(first.value) || first.value < 1 || first.value > 99) return null;
+  return first;
+}
+
+/** Texto que queda entre los importes de la fila, sin los importes. */
+function textBetweenMoney(text: string, cells: MoneyCell[], priceCell: MoneyCell): string {
+  const firstAt = text.indexOf(cells[0]!.raw);
+  const priceAt = text.lastIndexOf(priceCell.raw);
+  if (firstAt < 0 || priceAt <= firstAt) return '';
+  let middle = text.slice(firstAt, priceAt);
+  for (const cell of cells) if (cell !== priceCell) middle = middle.replace(cell.raw, ' ');
+  return middle.replace(/\s+/g, ' ').trim();
 }
 
 /** Tolerancia al comprobar si importe/precio da un entero, en centimos. */
@@ -278,7 +305,18 @@ function isNameContinuation(row: OcrLine[], above?: OcrLine[], lineHeight?: numb
   if (!/[A-Za-zÀ-ÿ]{2,}/.test(text)) return false;
   if (/^\s*\d/.test(text)) return false;
   if (moneyCellsOf(row).length > 0) return false;
-  return !findKeyword(normalize(text), NON_ITEM_KEYWORDS);
+  return !findKeywordLoose(normalize(text), NON_ITEM_KEYWORDS);
+}
+
+/**
+ * Como `findKeyword`, pero tolerando las confusiones tipicas del lector
+ * entre L e I y entre 0 y O: "IVA IncIuido" sigue siendo "IVA INCLUIDO".
+ * Solo se usa para decidir si una linea es continuacion de un nombre, donde
+ * equivocarse por exceso cuesta poco.
+ */
+function findKeywordLoose(normalized: string, keywords: readonly string[]): string | undefined {
+  const fold = (t: string) => t.replace(/L/g, 'I').replace(/0/g, 'O').replace(/^T(?=VA\b)/, 'I');
+  return findKeyword(fold(normalized), keywords.map(fold));
 }
 
 /**
@@ -295,7 +333,9 @@ function stripLeadingQuantity(
 ): string {
   if (!match) return label;
 
-  const hadSpace = (match[2] ?? '').length > 0 || /[.,]/.test(match[1] ?? '');
+  // Un separador de unidades ("2x", "1×", "3 UDS") tambien marca que el
+  // numero es la cantidad y no parte del nombre.
+  const hadSpace = (match[2] ?? '').length > 0 || /[.,]/.test(match[1] ?? '') || /[xX*×]|UD/.test(match[0].slice((match[1] ?? '').length));
   const matchesQuantity = Number(match[1]) === quantity && quantity > 1;
   // Un numero de tres cifras pegado no es una cantidad, es una referencia,
   // y tampoco forma parte del nombre.
@@ -364,13 +404,29 @@ function evaluateRow(
 
   if (nameBelow && findKeyword(normalize(nameBelow), NON_ITEM_KEYWORDS)) return reject('nombre de abajo no es un articulo');
 
-  const allMoney = moneyCellsOf(row);
+  const cells = moneyCellsOf(row);
+  // Hay TPV que imprimen la cantidad como un importe ("2,00 Tinto Verano
+  // 6,00"). Ese "2,00" no es un precio: es la cantidad, y tratarlo como
+  // precio dejaba la linea sin nombre y el ticket entero sin articulos.
+  const leading = leadingQuantityCell(base, cells);
+  const allMoney = leading ? cells.filter((c) => c !== leading) : cells;
   if (allMoney.length === 0) return reject('sin importe');
+  if (leading) reasons.push('cantidad impresa con decimales');
 
   const columnCell = layout.priceColumn ? rowPriceIn(row, layout.priceColumn) : null;
   // Sin columna detectada (tickets muy cortos) se cae al ultimo importe de la
   // fila, que es la heuristica de toda la vida.
-  const priceCell = columnCell ?? allMoney[allMoney.length - 1]!;
+  let priceCell = columnCell ?? allMoney[allMoney.length - 1]!;
+
+  // La columna detectada puede ser la de precios unitarios: en impresoras de
+  // agujas la de importes sale peor ("290" sin coma) y pierde la votacion.
+  // Si a la derecha hay otro importe que es un multiplo exacto de este, ese
+  // es el importe de la linea: "7 DOBLE CERVEZA 2,90 20,30".
+  const rightOf = allMoney.filter((c) => c.rightX > priceCell.rightX);
+  for (const cell of rightOf) {
+    const times = quantityFromArithmetic(priceCell.value, cell.value);
+    if (times !== null && times >= 2) { priceCell = cell; reasons.push('importe de linea a la derecha del precio'); break; }
+  }
 
   let score = 0;
   if (columnCell) { score += 0.45; reasons.push('precio en la columna'); }
@@ -387,7 +443,8 @@ function evaluateRow(
   reasons.push('dentro de la zona de articulos');
 
   // Todo lo anterior al primer importe es la etiqueta: cantidad + nombre.
-  let label = base.slice(0, base.indexOf(allMoney[0]!.raw)) + (nameBelow ? ` ${nameBelow}` : '');
+  const labelFrom = leading ? base.indexOf(leading.raw) + leading.raw.length : 0;
+  let label = base.slice(0, base.indexOf(allMoney[0]!.raw, labelFrom)) + (nameBelow ? ` ${nameBelow}` : '');
 
   const lineTotal = priceCell.value;
   if (lineTotal <= 0) return reject('importe no positivo');
@@ -438,7 +495,13 @@ function evaluateRow(
     unitPrice = lineTotal;
   }
 
-  const name = cleanName(stripLeadingQuantity(label, quantityMatch, quantity));
+  let name = cleanName(stripLeadingQuantity(label, quantityMatch, quantity));
+  // Formato "2 x 5,75 ARROZ CON TERNERA 11,50": el nombre va DESPUES del
+  // precio unitario. Si delante no hay nombre, se busca entre los importes.
+  if (!/[A-Za-zÀ-ÿ]{2}/.test(name)) {
+    const between = textBetweenMoney(base, allMoney, priceCell);
+    if (between) name = cleanName(`${name} ${between}`.trim());
+  }
   const letters = (name.match(/[A-Za-zÀ-ÿ]/g) ?? []).length;
   if (name.length < 2 || letters === 0) return reject('sin nombre legible');
 
@@ -471,6 +534,109 @@ function evaluateRow(
     candidate: accepted ? { item, score, reasons } : null,
     diagnostic: { text, score: Math.round(score * 100) / 100, accepted, reasons },
   };
+}
+
+/**
+ * Separa dos importes de la misma columna que han caido en una sola fila.
+ *
+ * Con el papel curvado las ultimas lineas se apretan y el agrupado por altura
+ * mete en una fila el precio de esa linea y el de la siguiente:
+ *
+ *     CREPES CHOCO    4,00 €
+ *     CAFE CORTADO    1,30 €   <- acaba en la fila de arriba
+ *
+ * Dos importes alineados en la misma columna no pueden ser de la misma linea
+ * (uno esta encima del otro), asi que el de mas abajo pasa a la fila
+ * siguiente si esa fila tiene nombre y ningun importe.
+ */
+function unstackColumnPrices(rows: OcrLine[][], column: Column | null): OcrLine[][] {
+  if (!column) return rows;
+  const out = rows.map((row) => [...row]);
+  for (let i = 0; i < out.length - 1; i++) {
+    const inColumn = out[i]!.filter((line) =>
+      moneyCellsOf([line]).some((c) => Math.abs(c.rightX - column.center) <= column.tolerance));
+    if (inColumn.length < 2) continue;
+    const next = out[i + 1]!;
+    if (moneyCellsOf(next).length > 0 || !/[A-Za-zÀ-ÿ]{2}/.test(rowText(next))) continue;
+    const lowest = inColumn.reduce((a, b) => (b.box.centerY > a.box.centerY ? b : a));
+    out[i] = out[i]!.filter((line) => line !== lowest);
+    out[i + 1] = [...next, lowest].sort((a, b) => a.box.x - b.box.x);
+  }
+
+  // Segundo caso: "1× 0,15 BOLSA" trae el precio unitario pero no el importe,
+  // y el importe se lo ha quedado la fila de arriba, que es el final de un
+  // nombre partido ("NERA"). Si el importe esta mas cerca de la fila de abajo
+  // y arriba no queda ningun otro importe, baja.
+  const centerOf = (lines: OcrLine[]) => lines.reduce((acc, l) => acc + l.box.centerY, 0) / lines.length;
+  for (let i = 0; i < out.length - 1; i++) {
+    const row = out[i]!;
+    const priced = row.filter((line) =>
+      moneyCellsOf([line]).some((c) => Math.abs(c.rightX - column.center) <= column.tolerance));
+    if (priced.length !== 1) continue;
+    const price = priced[0]!;
+    const rest = row.filter((line) => line !== price);
+    if (rest.length === 0 || moneyCellsOf(rest).length > 0) continue;
+    const next = out[i + 1]!;
+    const nextCells = moneyCellsOf(next);
+    if (nextCells.length === 0) continue;
+    if (nextCells.some((c) => Math.abs(c.rightX - column.center) <= column.tolerance)) continue;
+    const cy = price.box.centerY;
+    if (Math.abs(cy - centerOf(next)) >= Math.abs(cy - centerOf(rest))) continue;
+    out[i] = rest;
+    out[i + 1] = [...next, price].sort((a, b) => a.box.x - b.box.x);
+  }
+  return out;
+}
+
+interface Placement {
+  row: number;
+  left: number;
+  leadingDigit: boolean;
+}
+
+function sumsTo(list: Candidate[], total: number): boolean {
+  const sum = list.reduce((acc, c) => acc + c.item.totalPrice, 0);
+  return Math.abs(Math.round(sum * 100) / 100 - total) <= 0.02;
+}
+
+/**
+ * Une al articulo de arriba las segundas lineas de nombre que se han llevado
+ * un precio que no era suyo.
+ *
+ *     3 x 5,85 22A.TALLARINES FRITOS CON TER   17,55
+ *                 NERA                          0,15   <- precio de la fila de abajo
+ *     1 x 0,15 BOLSA G 80%RECICLA
+ *
+ * Si casi todos los articulos empiezan por su cantidad, una fila sin cantidad,
+ * metida hacia dentro y justo debajo de otro articulo es la continuacion de
+ * su nombre. Solo se aplica si con ello el ticket cuadra con su total.
+ */
+function mergeIndentedContinuations(
+  candidates: Candidate[],
+  placement: Map<Candidate, Placement>,
+  lineHeight: number,
+): Candidate[] {
+  const withQuantity = candidates.filter((c) => placement.get(c)?.leadingDigit).length;
+  if (candidates.length < 3 || withQuantity / candidates.length < 0.7) return candidates;
+
+  const kept: Candidate[] = [];
+  for (const candidate of candidates) {
+    const here = placement.get(candidate);
+    const prev = kept[kept.length - 1];
+    const there = prev ? placement.get(prev) : undefined;
+    const continuation =
+      here && there && prev && !here.leadingDigit && here.row === there.row + 1 &&
+      here.left - there.left > lineHeight * 1.5 &&
+      /^[A-Za-zÀ-ÿ]+(?: [A-Za-zÀ-ÿ]+)?$/.test(candidate.item.name);
+    if (continuation) {
+      const joined = { ...prev.item, name: cleanName(`${prev.item.name}${candidate.item.name}`) };
+      kept[kept.length - 1] = { ...prev, item: joined };
+      placement.set(kept[kept.length - 1]!, there);
+      continue;
+    }
+    kept.push(candidate);
+  }
+  return kept;
 }
 
 /**
@@ -572,8 +738,9 @@ export function parseReceipt(lines: OcrLine[]): ParseResult {
   // coordenada Y, asi que en un ticket torcido el nombre y su precio caen en
   // filas distintas y la linea se pierde sin que salte ningun error.
   const { lines: straight, angle } = deskew(splitStackedDigits(lines));
-  const rows = groupIntoRows(straight);
-  const layout = analyzeLayout(rows);
+  const grouped = groupIntoRows(straight);
+  const layout = analyzeLayout(grouped);
+  const rows = unstackColumnPrices(grouped, layout.priceColumn);
 
   const lastRow = layout.footerStart >= 0 ? layout.footerStart : rows.length;
 
@@ -581,6 +748,7 @@ export function parseReceipt(lines: OcrLine[]): ParseResult {
   const diagnostics: RowDiagnostic[] = [];
   let previous: { index: number; candidate: Candidate } | null = null;
   const namedFromBelow = new Set<number>();
+  const placement = new Map<Candidate, Placement>();
 
   rows.forEach((row, index) => {
     const inItemZone = index >= layout.itemsStart && index < lastRow;
@@ -620,13 +788,26 @@ export function parseReceipt(lines: OcrLine[]): ParseResult {
     }
 
     diagnostics.push(diagnostic);
-    if (candidate) candidates.push(candidate);
+    if (candidate) {
+      candidates.push(candidate);
+      placement.set(candidate, {
+        row: index,
+        left: Math.min(...row.map((l) => l.box.x)),
+        leadingDigit: /^\s*\d/.test(rowText(row)),
+      });
+    }
   });
 
   const roughSum = candidates.reduce((acc, c) => acc + c.item.totalPrice, 0);
   const detectedTotal = chooseTotal(totalCandidates(rows, layout.priceColumn), roughSum);
 
-  const reconciled = detectedTotal !== null ? reconcileWithTotal(candidates, detectedTotal) : candidates;
+  let pool = candidates;
+  if (detectedTotal !== null && !sumsTo(pool, detectedTotal)) {
+    const merged = mergeIndentedContinuations(candidates, placement, layout.medianHeight);
+    if (sumsTo(merged, detectedTotal)) pool = merged;
+  }
+
+  const reconciled = detectedTotal !== null ? reconcileWithTotal(pool, detectedTotal) : pool;
   const items = reconciled.map((c) => c.item);
 
   const warnings: ParseWarning[] = [];
