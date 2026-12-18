@@ -6,6 +6,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { formatEuros } from '../ocr/money';
 import { buildVerdict } from '../ocr/verdict';
 import type { ParsedItem } from '../types';
+import { NumberField } from './NumberField';
 
 interface ReviewViewProps {
   items: ParsedItem[];
@@ -47,6 +48,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
 }) => {
   const { t } = useLanguage();
   const [nameDraft, setNameDraft] = useState(receiptName);
+  // La linea recien añadida recibe el foco para escribir sin buscarla.
+  const [focusId, setFocusId] = useState<string | null>(null);
 
   // El veredicto se recalcula con cada correccion: corregir una linea puede
   // hacer que el ticket pase a cuadrar, y eso hay que verlo al momento.
@@ -61,11 +64,15 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         const next = { ...item, ...patch };
         const quantity = Math.max(1, Math.min(99, Math.round(next.quantity || 1)));
         const unitPrice = Math.max(0, next.unitPrice || 0);
+        // El total solo se recalcula si cambia la cantidad o el precio. Al
+        // renombrar se conserva el importe impreso: con 3 x 3,33 el ticket
+        // dice 10,00, y recalcularlo daria 9,99 y descuadraria la suma.
+        const pricing = 'quantity' in patch || 'unitPrice' in patch;
         return {
           ...next,
           quantity,
           unitPrice,
-          totalPrice: Math.round(unitPrice * quantity * 100) / 100,
+          totalPrice: pricing ? Math.round(unitPrice * quantity * 100) / 100 : item.totalPrice,
           // Editar a mano equivale a confirmar: deja de estar en duda, tanto
           // por la lectura del OCR como por la certeza del parser.
           confidence: undefined,
@@ -76,10 +83,12 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
   };
 
   const addItem = () => {
+    const id = `manual-${Date.now()}`;
+    setFocusId(id);
     onChange([
       ...items,
       {
-        id: `manual-${Date.now()}`,
+        id,
         name: '',
         quantity: 1,
         unitPrice: 0,
@@ -139,7 +148,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       onChange={(e) => patchItem(item.id, { name: e.target.value })}
                       placeholder={t.review.newItem}
                       aria-label={t.review.name}
-                      className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 font-semibold focus:bg-hair focus:outline-none"
+                      autoFocus={item.id === focusId}
+                      className="scroll-mb-32 min-w-0 flex-1 rounded-lg bg-transparent px-2 py-2 font-semibold focus:bg-hair focus:outline-none"
                     />
                     <button
                       type="button"
@@ -154,18 +164,18 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   <div className="mt-1 flex items-end gap-2 pl-2">
                     <label className="w-16">
                       <span className="mb-1 block text-[10px] font-bold uppercase text-faint">{t.review.quantity}</span>
-                      <input
-                        type="number" inputMode="numeric" min={1} max={99} value={item.quantity}
-                        onChange={(e) => patchItem(item.id, { quantity: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-line px-2 py-1.5 text-center tabular-nums focus:border-primary focus:outline-none"
+                      <NumberField
+                        integer min={1} max={99} value={item.quantity}
+                        onCommit={(quantity) => patchItem(item.id, { quantity })}
+                        className="scroll-mb-32 w-full rounded-lg border border-line px-2 py-1.5 text-center tabular-nums focus:border-primary focus:outline-none"
                       />
                     </label>
                     <label className="w-24">
                       <span className="mb-1 block text-[10px] font-bold uppercase text-faint">{t.review.unitPrice}</span>
-                      <input
-                        type="number" inputMode="decimal" min={0} step={0.01} value={item.unitPrice}
-                        onChange={(e) => patchItem(item.id, { unitPrice: Number(e.target.value) })}
-                        className="w-full rounded-lg border border-line px-2 py-1.5 text-right tabular-nums focus:border-primary focus:outline-none"
+                      <NumberField
+                        value={item.unitPrice}
+                        onCommit={(unitPrice) => patchItem(item.id, { unitPrice })}
+                        className="scroll-mb-32 w-full rounded-lg border border-line px-2 py-1.5 text-right tabular-nums focus:border-primary focus:outline-none"
                       />
                     </label>
                     <div className="ml-auto pb-1.5 text-right">

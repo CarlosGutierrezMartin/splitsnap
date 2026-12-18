@@ -8,24 +8,14 @@ import type { CropRect } from './imageCrop';
  * antes de poder recortar, que es justo lo contrario de lo que se busca.
  *
  * El metodo aprovecha que un ticket es una mancha clara y compacta sobre un
- * fondo mas oscuro (mesa, mantel, bandeja). No resuelve perspectiva, pero no
+ * fondo mas oscuro (mesa, mantel, bandeja): se queda con la mayor mancha
+ * clara y conexa. No resuelve perspectiva, pero no
  * hace falta: el resultado es una PROPUESTA que la persona ajusta, y para eso
  * un rectangulo bien puesto vale tanto como un cuadrilatero perfecto.
  */
 
 /** Margen que se deja alrededor del papel detectado, en fraccion del lado. */
 const PADDING = 0.015;
-
-/**
- * Extension minima para considerar que una fila o columna es papel, RELATIVA
- * al maximo del perfil.
- *
- * Con un umbral absoluto (pongamos, medio ancho de imagen) un ticket
- * estrecho -que es lo normal- no se detectaria nunca: sus filas solo cubren
- * un 30-40% del ancho. Relativo al maximo, el metodo funciona igual con un
- * ticket que llena la foto que con uno pequeño en una esquina.
- */
-const COVERAGE_RATIO = 0.5;
 
 /** Por debajo de esta area la deteccion se considera un error. */
 const MIN_AREA = 0.08;
@@ -100,7 +90,81 @@ export function longestSpan(profile: Float32Array, minCoverage: number): [number
 }
 
 /**
+ * Cierra los huecos oscuros pequeños de la mascara (el texto impreso) para
+ * que el papel quede como una sola mancha. Dilatar y luego erosionar con el
+ * mismo radio no mueve los bordes del papel.
+ */
+function closeMask(mask: Uint8Array, width: number, height: number, radius: number): Uint8Array {
+  const pass = (src: Uint8Array, keep: 0 | 1): Uint8Array => {
+    // keep=1 dilata (basta un vecino claro); keep=0 erosiona (basta uno oscuro).
+    const out = new Uint8Array(src.length);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let value = keep === 1 ? 0 : 1;
+        for (let dy = -radius; dy <= radius && value !== keep; dy++) {
+          const yy = y + dy;
+          if (yy < 0 || yy >= height) continue;
+          for (let dx = -radius; dx <= radius; dx++) {
+            const xx = x + dx;
+            if (xx < 0 || xx >= width) continue;
+            if (src[yy * width + xx] === keep) { value = keep; break; }
+          }
+        }
+        out[y * width + x] = value;
+      }
+    }
+    return out;
+  };
+  return pass(pass(mask, 1), 0);
+}
+
+/** Etiqueta la mayor mancha conexa y devuelve su caja y su area. */
+function largestComponent(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+): { minX: number; minY: number; maxX: number; maxY: number; area: number } | null {
+  const seen = new Uint8Array(mask.length);
+  const stack = new Int32Array(mask.length);
+  let best: { minX: number; minY: number; maxX: number; maxY: number; area: number } | null = null;
+
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || seen[start]) continue;
+    let top = 0;
+    stack[top++] = start;
+    seen[start] = 1;
+    const box = { minX: width, minY: height, maxX: -1, maxY: -1, area: 0 };
+
+    while (top > 0) {
+      const p = stack[--top]!;
+      const x = p % width;
+      const y = (p - x) / width;
+      box.area++;
+      if (x < box.minX) box.minX = x;
+      if (x > box.maxX) box.maxX = x;
+      if (y < box.minY) box.minY = y;
+      if (y > box.maxY) box.maxY = y;
+      const neighbours = [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, y > 0 ? p - width : -1, y < height - 1 ? p + width : -1];
+      for (const q of neighbours) {
+        if (q >= 0 && mask[q] && !seen[q]) { seen[q] = 1; stack[top++] = q; }
+      }
+    }
+
+    if (!best || box.area > best.area) best = box;
+  }
+
+  return best;
+}
+
+/**
  * Propone el recorte del papel a partir de una imagen en escala de grises.
+ *
+ * Se busca la mayor mancha clara y conexa, que es el papel, y se recorta a su
+ * caja envolvente. La version anterior medía filas y columnas por separado y
+ * se quedaba con las que cubrian al menos la mitad: con el ticket torcido o
+ * curvado, las esquinas del papel no llegan a esa mitad y el recorte se
+ * comia justo la columna de cantidades y la palabra "Total". La caja de la
+ * mancha entera nunca corta papel, este como este de girado.
  *
  * Devuelve null cuando no hay una deteccion en la que confiar, que es mejor
  * que proponer un recorte malo: un recorte equivocado destroza la lectura y
@@ -114,58 +178,30 @@ export function detectDocumentBounds(
   if (width < 8 || height < 8 || gray.length !== width * height) return null;
 
   const threshold = otsuThreshold(gray);
-
-  // El perfil mide la EXTENSION del papel en cada fila y columna -de su
-  // primer pixel claro al ultimo-, no cuantos pixeles claros tiene.
-  //
-  // La diferencia es la que hace que el metodo funcione con un ticket de
-  // verdad: un ticket esta lleno de lineas de texto oscuras, asi que una fila
-  // con texto tiene pocos pixeles claros y un recuento la descartaria. Sus
-  // margenes, en cambio, siguen siendo papel, y de margen a margen la
-  // extension es la misma que en una fila en blanco.
-  const columns = new Float32Array(width);
-  const rows = new Float32Array(height);
-
-  for (let y = 0; y < height; y++) {
-    let first = -1;
-    let last = -1;
-    for (let x = 0; x < width; x++) {
-      if (gray[y * width + x]! > threshold) {
-        if (first === -1) first = x;
-        last = x;
-      }
-    }
-    rows[y] = first === -1 ? 0 : (last - first + 1) / width;
+  const bright = new Uint8Array(gray.length);
+  let anyBright = false;
+  for (let i = 0; i < gray.length; i++) {
+    if (gray[i]! > threshold) { bright[i] = 1; anyBright = true; }
   }
+  if (!anyBright) return null;
 
-  for (let x = 0; x < width; x++) {
-    let first = -1;
-    let last = -1;
-    for (let y = 0; y < height; y++) {
-      if (gray[y * width + x]! > threshold) {
-        if (first === -1) first = y;
-        last = y;
-      }
-    }
-    columns[x] = first === -1 ? 0 : (last - first + 1) / height;
-  }
+  const paper = largestComponent(closeMask(bright, width, height, 1), width, height);
+  if (!paper) return null;
 
-  const columnPeak = Math.max(...columns);
-  const rowPeak = Math.max(...rows);
-  if (columnPeak === 0 || rowPeak === 0) return null;
-
-  const horizontal = longestSpan(columns, columnPeak * COVERAGE_RATIO);
-  const vertical = longestSpan(rows, rowPeak * COVERAGE_RATIO);
-  if (!horizontal || !vertical) return null;
+  const boxWidth = paper.maxX - paper.minX + 1;
+  const boxHeight = paper.maxY - paper.minY + 1;
+  // Una mancha que ocupa poco de su propia caja no es una hoja de papel:
+  // suele ser un reflejo alargado o el borde de un plato.
+  if (paper.area / (boxWidth * boxHeight) < 0.3) return null;
 
   const crop: CropRect = {
-    x: Math.max(0, horizontal[0] / width - PADDING),
-    y: Math.max(0, vertical[0] / height - PADDING),
+    x: Math.max(0, paper.minX / width - PADDING),
+    y: Math.max(0, paper.minY / height - PADDING),
     width: 0,
     height: 0,
   };
-  crop.width = Math.min(1 - crop.x, horizontal[1] / width + PADDING - crop.x);
-  crop.height = Math.min(1 - crop.y, vertical[1] / height + PADDING - crop.y);
+  crop.width = Math.min(1 - crop.x, (paper.maxX + 1) / width + PADDING - crop.x);
+  crop.height = Math.min(1 - crop.y, (paper.maxY + 1) / height + PADDING - crop.y);
 
   const area = crop.width * crop.height;
   if (area < MIN_AREA || area > MAX_AREA) return null;

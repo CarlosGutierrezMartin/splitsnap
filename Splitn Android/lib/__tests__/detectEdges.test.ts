@@ -116,3 +116,43 @@ describe('ticket con texto dentro, que es el caso real', () => {
     expect(crop!.height).toBeCloseTo(0.71, 1);
   });
 });
+
+describe('ticket torcido', () => {
+  /** Papel girado `grados` sobre la mesa, con texto dentro. */
+  function girado(grados: number): { gray: Uint8Array; w: number; h: number; esquinas: Array<[number, number]> } {
+    const w = 200, h = 260;
+    const gray = new Uint8Array(w * h).fill(60);
+    const rad = (grados * Math.PI) / 180;
+    const cx = 100, cy = 130, hw = 40, hh = 90;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        // Coordenadas en el sistema del papel.
+        const u = (x - cx) * Math.cos(rad) + (y - cy) * Math.sin(rad);
+        const v = -(x - cx) * Math.sin(rad) + (y - cy) * Math.cos(rad);
+        if (Math.abs(u) <= hw && Math.abs(v) <= hh) {
+          const linea = Math.abs(u) < hw - 6 && Math.round(v) % 6 === 0;
+          gray[y * w + x] = linea ? 40 : 235;
+        }
+      }
+    }
+    const esquinas = ([[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]] as Array<[number, number]>).map(
+      ([u, v]) => [cx + u * Math.cos(rad) - v * Math.sin(rad), cy + u * Math.sin(rad) + v * Math.cos(rad)] as [number, number],
+    );
+    return { gray, w, h, esquinas };
+  }
+
+  it.each([8, -12, 20])('no corta ninguna esquina del papel girado %i°', (grados) => {
+    // El recorte anterior medía filas y columnas por separado y, con el
+    // ticket girado, se comía las esquinas: justo donde van las cantidades
+    // y la palabra "Total".
+    const { gray, w, h, esquinas } = girado(grados);
+    const crop = detectDocumentBounds(gray, w, h);
+    expect(crop).not.toBeNull();
+    for (const [x, y] of esquinas) {
+      expect(x / w).toBeGreaterThanOrEqual(crop!.x - 0.01);
+      expect(x / w).toBeLessThanOrEqual(crop!.x + crop!.width + 0.01);
+      expect(y / h).toBeGreaterThanOrEqual(crop!.y - 0.01);
+      expect(y / h).toBeLessThanOrEqual(crop!.y + crop!.height + 0.01);
+    }
+  });
+});

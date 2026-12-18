@@ -1,0 +1,524 @@
+{
+ "ticket-01": {
+  "descripcion": "columnas precio e importe, papel sobre mantel blanco",
+  "total": 466.8,
+  "items": [
+   [
+    "PAN Y SERVICIOS",
+    14,
+    16.8
+   ],
+   [
+    "CROQUETAS",
+    2,
+    24.0
+   ],
+   [
+    "CALAMAR ROMANA",
+    1,
+    19.5
+   ],
+   [
+    "JAMON DE BELLOTA",
+    1,
+    20.0
+   ],
+   [
+    "CHULETON DE AVILA",
+    3,
+    66.0
+   ],
+   [
+    "CHURRASCO",
+    2,
+    47.0
+   ],
+   [
+    "CHULETON DE CARNE",
+    6,
+    168.0
+   ],
+   [
+    "PROTOS VERD",
+    3,
+    45.0
+   ],
+   [
+    "AGUA 1L",
+    2,
+    5.4
+   ],
+   [
+    "REFRESCO",
+    3,
+    8.7
+   ],
+   [
+    "TERCIO",
+    16,
+    46.4
+   ]
+  ]
+ },
+ "ticket-02": {
+  "descripcion": "columnas precio e importe, papel rosado",
+  "total": 96.6,
+  "items": [
+   [
+    "DOBLE CERVEZA",
+    9,
+    26.1
+   ],
+   [
+    "COPA VINO",
+    1,
+    3.0
+   ],
+   [
+    "CROQUETAS",
+    1,
+    12.0
+   ],
+   [
+    "CHULETON DE CARNE",
+    1,
+    25.5
+   ],
+   [
+    "VARIOS BEBIDAS",
+    2,
+    30.0
+   ]
+  ]
+ },
+ "ticket-03": {
+  "descripcion": "solo importe con €, desglose de IVA con dos \"Total\", media racion 0,5",
+  "total": 237.55,
+  "items": [
+   [
+    "DOBLE",
+    6,
+    23.1
+   ],
+   [
+    "COCACOLA",
+    1,
+    3.7
+   ],
+   [
+    "VASO AGUA",
+    2,
+    0.0
+   ],
+   [
+    "NACHOS CHIMICHANGA",
+    1,
+    15.9
+   ],
+   [
+    "COSTILLAS",
+    5,
+    104.5
+   ],
+   [
+    "DOUBLECHIN BURGER",
+    1,
+    15.3
+   ],
+   [
+    "HAMBURGUESA CHIPOTL",
+    1,
+    14.7
+   ],
+   [
+    "HAMBURGUESA FASHION",
+    1,
+    14.7
+   ],
+   [
+    "PULLED PORK SMASH",
+    1,
+    16.4
+   ],
+   [
+    "CAÑA",
+    3,
+    8.7
+   ],
+   [
+    "NIGIRI DE PAPADA",
+    1,
+    2.6
+   ],
+   [
+    "RANCHFRIES",
+    1,
+    14.5
+   ],
+   [
+    "VICTORIA'S CHEESECA",
+    1,
+    3.45
+   ]
+  ]
+ },
+ "ticket-04": {
+  "descripcion": "cantidad y precio en una linea, nombre e importe en la siguiente",
+  "total": 17.6,
+  "items": [
+   [
+    "TERCIO CON ALCOHOL",
+    7,
+    15.4
+   ],
+   [
+    "FANTA LIMON",
+    1,
+    2.2
+   ]
+  ]
+ },
+ "ticket-05": {
+  "descripcion": "reflejo fuerte, papel curvado; el detector junta \"6\" y \"3\" en vertical",
+  "total": 67.2,
+  "items": [
+   [
+    "ALHAMBRA",
+    6,
+    19.2
+   ],
+   [
+    "DYC",
+    3,
+    18.0
+   ],
+   [
+    "BARCELO",
+    5,
+    30.0
+   ]
+  ]
+ },
+ "ticket-06": {
+  "descripcion": "foto girada unos 9 grados sobre una bandeja metalica",
+  "total": 137.1,
+  "items": [
+   [
+    "PAN Y SERVICIOS",
+    5,
+    6.0
+   ],
+   [
+    "CHURRASCO",
+    1,
+    21.0
+   ],
+   [
+    "CHULETON DE CARNE",
+    4,
+    96.0
+   ],
+   [
+    "VARIOS BEBIDAS",
+    1,
+    3.5
+   ],
+   [
+    "AGUA 1L",
+    1,
+    2.5
+   ],
+   [
+    "TERCIO",
+    3,
+    8.1
+   ]
+  ]
+ },
+ "ticket-07": {
+  "descripcion": "papel enrollado y muy girado, de noche, el dedo tapa parte del total",
+  "total": 186.7,
+  "items": [
+   [
+    "1/3 MAHOU",
+    2,
+    6.6
+   ],
+   [
+    "COCA N",
+    1,
+    3.3
+   ],
+   [
+    "COCA 0",
+    3,
+    9.9
+   ],
+   [
+    "TINTO V LIMON",
+    1,
+    3.3
+   ],
+   [
+    "VERMUT",
+    1,
+    3.3
+   ],
+   [
+    "AQUARIUS LIMON",
+    1,
+    3.3
+   ],
+   [
+    "COCA 00",
+    1,
+    3.3
+   ],
+   [
+    "NESTEA",
+    3,
+    9.9
+   ],
+   [
+    "PIZZA NEPTUNO",
+    1,
+    14.0
+   ],
+   [
+    "PIZZA TORREZNOS",
+    2,
+    30.0
+   ],
+   [
+    "PIZZA ESPECIAL",
+    1,
+    16.0
+   ],
+   [
+    "CHIPIS PLANCHA",
+    1,
+    15.0
+   ],
+   [
+    "POLLAZO DE GLORIA",
+    1,
+    14.0
+   ],
+   [
+    "HUEVOS ROMPIDOS",
+    2,
+    28.0
+   ],
+   [
+    "SERVICIO DE PAN",
+    2,
+    2.0
+   ],
+   [
+    "DOBLE MAHOU",
+    1,
+    3.3
+   ],
+   [
+    "JARRA",
+    1,
+    5.5
+   ],
+   [
+    "CROQUETAS DE JAMON",
+    1,
+    16.0
+   ]
+  ]
+ },
+ "ticket-08": {
+  "descripcion": "solo importe con €, foto con orientacion EXIF",
+  "total": 78.3,
+  "items": [
+   [
+    "AGUILA 1/3",
+    6,
+    15.0
+   ],
+   [
+    "COCA-COLA",
+    2,
+    5.6
+   ],
+   [
+    "JARRA TINTO DE VERA",
+    1,
+    3.5
+   ],
+   [
+    "TOSTA/MONTADITO",
+    14,
+    32.2
+   ],
+   [
+    "HUEVOS ROTOS JAMON",
+    1,
+    10.0
+   ],
+   [
+    "CROQUETAS DE JAMON",
+    1,
+    9.0
+   ],
+   [
+    "CAFE LECHE",
+    2,
+    3.0
+   ]
+  ]
+ },
+ "ticket-09": {
+  "descripcion": "nombres en dos lineas, pinza metalica encima",
+  "total": 122.8,
+  "items": [
+   [
+    "TANQUE CERVEZA",
+    6,
+    19.8
+   ],
+   [
+    "AGUA GRANDE",
+    1,
+    2.0
+   ],
+   [
+    "MENU KEBAB FALAFEL",
+    1,
+    7.5
+   ],
+   [
+    "MENU BURGUER",
+    1,
+    7.5
+   ],
+   [
+    "MENU PLATO KEBAB",
+    1,
+    9.5
+   ],
+   [
+    "MENU ROLLO KEBAB",
+    9,
+    76.5
+   ]
+  ]
+ },
+ "ticket-10": {
+  "descripcion": "solo importe con €, foto recta",
+  "total": 35.85,
+  "items": [
+   [
+    "COCA-COLA",
+    2,
+    6.0
+   ],
+   [
+    "VERMOUTH",
+    1,
+    3.0
+   ],
+   [
+    "RUEDA COPA",
+    1,
+    3.0
+   ],
+   [
+    "CROQUETAS",
+    1,
+    11.9
+   ],
+   [
+    "BERENJENA CON MIEL CAÑA",
+    1,
+    11.95
+   ]
+  ]
+ },
+ "ticket-11": {
+  "descripcion": "recorte de cerca, nombres repetidos",
+  "total": 65.4,
+  "items": [
+   [
+    "VARIOS 1",
+    1,
+    3.5
+   ],
+   [
+    "VARIOS 2",
+    6,
+    24.0
+   ],
+   [
+    "VARIOS ENTRANTES",
+    1,
+    8.0
+   ],
+   [
+    "VARIOS ENTRANTES",
+    2,
+    20.0
+   ],
+   [
+    "VARIOS ENTRANTES",
+    1,
+    7.0
+   ],
+   [
+    "DOBLE CERVEZA",
+    1,
+    2.9
+   ]
+  ]
+ },
+ "ticket-12": {
+  "descripcion": "papel ondulado, \"PENDIENTE DE COBRO\" tras el total",
+  "total": 74.4,
+  "items": [
+   [
+    "PIÑA COLADA",
+    3,
+    25.5
+   ],
+   [
+    "AQUARIUS LIMON",
+    1,
+    2.6
+   ],
+   [
+    "PORNOSTAR",
+    1,
+    9.0
+   ],
+   [
+    "BARCELO & COCAC",
+    1,
+    7.0
+   ],
+   [
+    "SEX ON THE BEAC",
+    1,
+    9.0
+   ],
+   [
+    "BANANA COLADA",
+    1,
+    9.0
+   ],
+   [
+    "LONG ISLAND ICE",
+    1,
+    9.0
+   ],
+   [
+    "MAHOU",
+    1,
+    3.3
+   ]
+  ]
+ }
+}

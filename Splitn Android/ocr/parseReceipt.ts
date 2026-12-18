@@ -1,6 +1,6 @@
 import type { OcrLine } from './types';
 
-import { analyzeLayout, moneyCellsOf, normalize, rowPriceIn, type Column, type Layout } from './layout';
+import { analyzeLayout, findKeyword, moneyCellsOf, normalize, rowPriceIn, type Column, type Layout } from './layout';
 import { deskew } from './deskew';
 import { buildVerdict, type Verdict } from './verdict';
 import type { ParsedItem } from '../types';
@@ -54,13 +54,16 @@ const NON_ITEM_KEYWORDS = [
   'EFECTIVO', 'CASH', 'CAMBIO', 'CHANGE', 'TARJETA', 'CARD', 'VISA',
   'MASTERCARD', 'CONTACTLESS', 'ENTREGADO', 'A DEVOLVER', 'DEVOLUCION',
   'PAGADO', 'FORMA DE PAGO',
-  'PROPINA', 'TIP', 'SERVICIO',
+  // "SERVICIO" no esta: "PAN Y SERVICIOS" o "SERVICIO DE PAN" son
+  // articulos que se cobran y hay que repartir.
+  'PROPINA', 'TIP', 'PENDIENTE', 'COBRO', 'COMENSAL', 'COMENSALES',
   'DESCUENTO', 'PROMOCION', 'CUPON',
   'DESCRIPCION', 'CONCEPTO', 'CANTIDAD', 'PRECIO', 'IMPORTE', 'UNIDADES',
   'P.V.P', 'PVP',
   'FACTURA', 'TICKET', 'SIMPLIFICADA', 'NIF', 'CIF', 'TELEFONO',
   'FECHA', 'CAMARERO', 'CAJERO', 'TURNO', 'CLIENTE',
   'GRACIAS', 'THANK', 'VISITA', 'VUELVA', 'RESUMEN', 'COPIA',
+  'INCLUIDO', 'INCLUIDOS', 'INCL',
   'DIRECCION', 'AVENIDA', 'WWW', 'HTTP',
 ];
 
@@ -71,7 +74,19 @@ const NON_ITEM_KEYWORDS = [
  * hueco estrecho entre la columna de unidades y el nombre, y devuelve
  * "3COCA COLA" de una pieza. Que se pegue no puede costar la cantidad.
  */
-const QUANTITY_PATTERN = /^(\d{1,3})(\s*)(?:[xX*]|UDS?|UNIDS?)?[\s.)-]*/;
+const QUANTITY_PATTERN = /^(\d{1,3}(?:[.,]\d{1,3})?)(\s*)(?:[xX*]|UDS?|UNIDS?)?[\s.)-]*/;
+
+/**
+ * Lee la cantidad del texto. Algunos TPV la imprimen con decimales ("7,000")
+ * y otros cobran medias raciones ("0,5"). La app reparte unidades enteras,
+ * asi que una fraccion cuenta como una unidad al precio impreso.
+ */
+function readQuantity(raw: string): { value: number; fractional: boolean } | null {
+  const value = Number(raw.replace(',', '.'));
+  if (!Number.isFinite(value) || value <= 0 || value > 99) return null;
+  if (Number.isInteger(value)) return { value, fractional: false };
+  return { value: 1, fractional: true };
+}
 
 /** Tolerancia al comprobar si importe/precio da un entero, en centimos. */
 const RATIO_TOLERANCE_CENTS = 2;
@@ -147,29 +162,123 @@ export function groupIntoRows(lines: OcrLine[]): OcrLine[][] {
   return rows.map((row) => row.sort((a, b) => a.box.x - b.box.x));
 }
 
-/** Busca el total impreso, preferiendo TOTAL a secas sobre SUBTOTAL o TOTAL IVA. */
-function findTotal(rows: OcrLine[][], column: Column | null): number | null {
-  let best: number | null = null;
-  let bestRank = -1;
+interface TotalCandidate {
+  value: number;
+  /** Mayor es mas fiable como total del ticket. */
+  rank: number;
+}
 
-  for (const row of rows) {
+/** Fila sin letras, solo importes: lo que queda cuando el total salta de linea. */
+function isBareAmountRow(row: OcrLine[] | undefined): boolean {
+  if (!row) return false;
+  const text = rowText(row).replace(/EUROS?|EUR|€/gi, '');
+  return !/[A-Za-zÀ-ÿ]/.test(text) && moneyCellsOf(row).length > 0;
+}
+
+/**
+ * Recoge todas las lineas que pueden ser el total impreso.
+ *
+ * Los TPV espanoles imprimen varios "Total": el del desglose de IVA
+ * ("Total: 215,95 €  Total: 21,60 €", que son base y cuota), el subtotal y
+ * el de verdad ("Total (Impuestos Incl.)"). Elegir el primero que aparece
+ * daba como total la cuota del IVA en la mitad de los tickets reales.
+ */
+function totalCandidates(rows: OcrLine[][], column: Column | null): TotalCandidate[] {
+  const out: TotalCandidate[] = [];
+
+  rows.forEach((row, index) => {
     const text = normalize(rowText(row));
-    if (!text.includes('TOTAL')) continue;
+    const isSubtotal = /\bSUB\s?TOTAL\b/.test(text);
+    const isTotal = /\bTOTAL\b/.test(text) || /\bTOTAL(?=[:.(])/.test(text);
+    const toPay = /\bA PAGAR\b/.test(text);
+    if (!isSubtotal && !isTotal && !toPay) return;
 
-    const cell = column ? rowPriceIn(row, column) : null;
-    const cells = moneyCellsOf(row);
-    const value = cell?.value ?? (cells.length > 0 ? cells[cells.length - 1]!.value : null);
-    if (value === null || value <= 0) continue;
+    let cells = moneyCellsOf(row);
+    // "Total (Impuestos Incl.)" y el importe en la linea de abajo.
+    if (cells.length === 0 && isBareAmountRow(rows[index + 1])) cells = moneyCellsOf(rows[index + 1]!);
+    if (cells.length === 0) return;
 
-    let rank = 1;
-    if (/\bSUB\s?TOTAL\b/.test(text)) rank = 0;
-    else if (text.includes('IVA')) rank = 0;
-    else if (/\bTOTAL\b/.test(text)) rank = 3;
+    const occurrences = (text.match(/TOTAL/g) ?? []).length;
+    const breakdown =
+      occurrences >= 2 || /\b(BASE|CUOTA|IMPONIBLE)\b/.test(text) || /COMENSAL/.test(text);
+    const included = /\bINCL/.test(text);
 
-    if (rank > bestRank) { bestRank = rank; best = value; }
+    let rank: number;
+    if (breakdown) rank = 0;
+    else if (included || toPay) rank = 4;
+    else if (isSubtotal) rank = 1;
+    else if (/\b(IVA|IMP)\b/.test(text)) rank = 0;
+    else rank = 3;
+
+    const inColumn = column ? rowPriceIn(row, column) : null;
+    const value = inColumn?.value ?? cells[cells.length - 1]!.value;
+    if (value > 0) out.push({ value, rank });
+  });
+
+  return out;
+}
+
+/**
+ * Elige el total del ticket.
+ *
+ * Si alguno de los candidatos coincide al centimo con la suma de los
+ * articulos leidos, es ese: la coincidencia es demasiado improbable para ser
+ * casualidad. Si no, el de mas rango y, a igualdad, el mayor, porque base y
+ * cuota siempre son menores que el total con impuestos.
+ */
+function chooseTotal(candidates: TotalCandidate[], itemsSum: number): number | null {
+  const usable = candidates.filter((c) => c.rank > 0);
+  const matching = usable.find((c) => Math.abs(c.value - itemsSum) <= 0.02);
+  if (matching) return matching.value;
+  if (usable.length === 0) return null;
+  return usable.reduce((best, c) =>
+    c.rank > best.rank || (c.rank === best.rank && c.value > best.value) ? c : best,
+  ).value;
+}
+
+/**
+ * Linea con solo cantidad y precio unitario, cuyo nombre e importe van en la
+ * linea siguiente:
+ *
+ *     7,000     2,20 €
+ *       Tercio con alcohol      15,40 €
+ */
+interface SplitPrefix {
+  quantityText: string;
+  unitPrice: number | null;
+}
+
+function splitPrefixOf(row: OcrLine[] | undefined, column: Column | null): SplitPrefix | null {
+  if (!row || !column) return null;
+  const text = rowText(row);
+  if (/[A-Za-zÀ-ÿ]/.test(text.replace(/EUROS?|EUR|€/gi, ''))) return null;
+  const quantity = /^\s*(\d{1,3}(?:[.,]\d{1,3})?)(?=\s|$)/.exec(text);
+  if (!quantity) return null;
+  const cells = moneyCellsOf(row);
+  // Si lleva importe en la columna es una fila normal, no media fila.
+  if (rowPriceIn(row, column)) return null;
+  // La cantidad "7,000" no es dinero, pero "2,20" si: el ultimo es el unitario.
+  const unit = cells.filter((c) => c.raw !== quantity[1]);
+  return { quantityText: quantity[1]!, unitPrice: unit.length > 0 ? unit[unit.length - 1]!.value : null };
+}
+
+/**
+ * Una fila de solo texto justo debajo de un articulo es la segunda linea de
+ * su nombre ("6 TANQUE ... 19,80" / "CERVEZA"). No vale si empieza por una
+ * cantidad: eso es otro articulo al que no se le ha leido el precio.
+ */
+function isNameContinuation(row: OcrLine[], above?: OcrLine[], lineHeight?: number): boolean {
+  // Pegada a la fila de arriba: "IVA incluido" tras una linea en blanco no
+  // es la segunda linea del ultimo plato.
+  if (above && lineHeight && lineHeight > 0) {
+    const centre = (r: OcrLine[]) => r.reduce((acc, l) => acc + l.box.centerY, 0) / r.length;
+    if (centre(row) - centre(above) > lineHeight * 2.2) return false;
   }
-
-  return best;
+  const text = rowText(row);
+  if (!/[A-Za-zÀ-ÿ]{2,}/.test(text)) return false;
+  if (/^\s*\d/.test(text)) return false;
+  if (moneyCellsOf(row).length > 0) return false;
+  return !findKeyword(normalize(text), NON_ITEM_KEYWORDS);
 }
 
 /**
@@ -186,7 +295,7 @@ function stripLeadingQuantity(
 ): string {
   if (!match) return label;
 
-  const hadSpace = (match[2] ?? '').length > 0;
+  const hadSpace = (match[2] ?? '').length > 0 || /[.,]/.test(match[1] ?? '');
   const matchesQuantity = Number(match[1]) === quantity && quantity > 1;
   // Un numero de tres cifras pegado no es una cantidad, es una referencia,
   // y tampoco forma parte del nombre.
@@ -236,8 +345,11 @@ function evaluateRow(
   index: number,
   layout: Layout,
   inItemZone: boolean,
+  prefix: SplitPrefix | null = null,
+  nameBelow: string | null = null,
 ): { candidate: Candidate | null; diagnostic: RowDiagnostic } {
-  const text = rowText(row);
+  const base = prefix ? `${prefix.quantityText} ${rowText(row)}` : rowText(row);
+  const text = nameBelow ? `${base} | ${nameBelow}` : base;
   const reasons: string[] = [];
   const reject = (reason: string): { candidate: null; diagnostic: RowDiagnostic } => {
     reasons.push(reason);
@@ -247,8 +359,10 @@ function evaluateRow(
   if (!text) return reject('fila vacia');
 
   const normalized = normalize(text);
-  const keyword = NON_ITEM_KEYWORDS.find((k) => normalized.includes(k));
+  const keyword = findKeyword(normalized, NON_ITEM_KEYWORDS);
   if (keyword) return reject(`palabra de pie: ${keyword}`);
+
+  if (nameBelow && findKeyword(normalize(nameBelow), NON_ITEM_KEYWORDS)) return reject('nombre de abajo no es un articulo');
 
   const allMoney = moneyCellsOf(row);
   if (allMoney.length === 0) return reject('sin importe');
@@ -273,24 +387,34 @@ function evaluateRow(
   reasons.push('dentro de la zona de articulos');
 
   // Todo lo anterior al primer importe es la etiqueta: cantidad + nombre.
-  const label = text.slice(0, text.indexOf(allMoney[0]!.raw));
+  let label = base.slice(0, base.indexOf(allMoney[0]!.raw)) + (nameBelow ? ` ${nameBelow}` : '');
 
   const lineTotal = priceCell.value;
   if (lineTotal <= 0) return reject('importe no positivo');
 
   // Los importes a la izquierda del de linea son candidatos a precio unitario.
   const before = allMoney.filter((c) => c.rightX < priceCell.rightX);
-  const unitCandidate = before.length > 0 ? before[before.length - 1]!.value : null;
+  const unitCandidate =
+    before.length > 0 ? before[before.length - 1]!.value : (prefix?.unitPrice ?? null);
 
   // 1) La aritmetica manda: importe / precio da la cantidad exacta.
   const arithmeticQuantity =
     unitCandidate !== null ? quantityFromArithmetic(unitCandidate, lineTotal) : null;
 
+  // Basura antes de la cantidad: el texto vertical del margen del papel
+  // ("ESPECIALIDAD EN ASADOS...") cae a veces en la fila como "adSE 2 AGUA".
+  // Si la aritmetica dice 2 y la etiqueta trae un "2" tras un trozo corto,
+  // ese trozo sobra.
+  if (arithmeticQuantity !== null) {
+    const junk = new RegExp(`^\\S{1,6}\\s+(?=${arithmeticQuantity}\\s*[A-Za-zÀ-ÿ])`).exec(label);
+    if (junk && !/^\d/.test(label)) label = label.slice(junk[0].length);
+  }
+
   // 2) El texto, como respaldo y para contrastar.
   const quantityMatch = QUANTITY_PATTERN.exec(label);
-  const textQuantityRaw = quantityMatch ? Number(quantityMatch[1]) : null;
-  const textQuantity =
-    textQuantityRaw !== null && textQuantityRaw >= 1 && textQuantityRaw <= 99 ? textQuantityRaw : null;
+  const textQuantityRead = quantityMatch ? readQuantity(quantityMatch[1]!) : null;
+  const textQuantity = textQuantityRead?.value ?? null;
+  if (textQuantityRead?.fractional) reasons.push('fraccion de unidad: cuenta como una');
 
   let quantity = 1;
   let unitPrice: number;
@@ -307,7 +431,7 @@ function evaluateRow(
     }
   } else if (textQuantity !== null) {
     quantity = textQuantity;
-    unitPrice = lineTotal / quantity;
+    unitPrice = textQuantityRead?.fractional ? lineTotal : lineTotal / quantity;
     score += 0.1;
     reasons.push(`cantidad ${quantity} del texto`);
   } else {
@@ -335,7 +459,9 @@ function evaluateRow(
     name,
     quantity,
     unitPrice: rounded,
-    totalPrice: Math.round(rounded * quantity * 100) / 100,
+    // El importe impreso manda: 10,00 entre 3 da 3,33, y 3,33 x 3 no
+    // devuelve los 10,00 que hay que repartir.
+    totalPrice: Math.round(lineTotal * 100) / 100,
     confidence,
     score: Math.round(Math.min(1, score) * 100) / 100,
   };
@@ -390,27 +516,115 @@ function* combinations<T>(items: T[], size: number): Generator<T[]> {
   }
 }
 
+/**
+ * Separa las cantidades que el detector junta en vertical.
+ *
+ * En la columna de unidades los numeros son cortos y quedan uno encima de
+ * otro; el detector a veces los mete en una sola caja alta y estrecha, y el
+ * "6" de una fila y el "3" de la siguiente salen como "63" en la de abajo.
+ * Una caja de solo cifras, mas alta que ancha y del alto de varias lineas,
+ * se parte en una caja por cifra.
+ */
+function splitStackedDigits(lines: OcrLine[]): OcrLine[] {
+  // Alto real del texto: con el ticket girado, la caja recta que lo envuelve
+  // es mas alta que la letra y la mediana saldria inflada.
+  const thickness = (l: OcrLine): number => {
+    const p = l.poly;
+    if (!p || p.length !== 4) return l.box.height;
+    const edge = (a: [number, number], b: [number, number]) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return Math.min(l.box.height, (edge(p[0]!, p[3]!) + edge(p[1]!, p[2]!)) / 2);
+  };
+  const heights = lines.filter((l) => l.text.trim().length >= 3).map(thickness).sort((a, b) => a - b);
+  const median = heights[Math.floor(heights.length / 2)] ?? 0;
+  if (median <= 0) return lines;
+
+  return lines.flatMap((line) => {
+    const text = line.text.trim();
+    const { box } = line;
+    const stacked =
+      /^\d{2,3}$/.test(text) && box.height >= box.width * 1.6 && box.height >= median * 1.2;
+    if (!stacked) return [line];
+
+    const n = text.length;
+    const poly = line.poly;
+    return Array.from(text, (digit, k) => {
+      const top = box.y + (box.height * k) / n;
+      const height = box.height / n;
+      const piece: OcrLine = {
+        text: digit,
+        score: line.score,
+        box: { x: box.x, y: top, width: box.width, height, centerY: top + height / 2 },
+      };
+      if (poly && poly.length === 4) {
+        const [tl, tr, br, bl] = poly as Array<[number, number]>;
+        const lerp = (a: [number, number], b: [number, number], t: number): [number, number] =>
+          [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        piece.poly = [lerp(tl!, bl!, k / n), lerp(tr!, br!, k / n), lerp(tr!, br!, (k + 1) / n), lerp(tl!, bl!, (k + 1) / n)];
+      }
+      return piece;
+    });
+  });
+}
+
 /** Punto de entrada: lineas de OCR -> articulos del ticket. */
 export function parseReceipt(lines: OcrLine[]): ParseResult {
   // Enderezar antes de agrupar no es opcional: `groupIntoRows` reparte por
   // coordenada Y, asi que en un ticket torcido el nombre y su precio caen en
   // filas distintas y la linea se pierde sin que salte ningun error.
-  const { lines: straight, angle } = deskew(lines);
+  const { lines: straight, angle } = deskew(splitStackedDigits(lines));
   const rows = groupIntoRows(straight);
   const layout = analyzeLayout(rows);
-  const detectedTotal = findTotal(rows, layout.priceColumn);
 
   const lastRow = layout.footerStart >= 0 ? layout.footerStart : rows.length;
 
   const candidates: Candidate[] = [];
   const diagnostics: RowDiagnostic[] = [];
+  let previous: { index: number; candidate: Candidate } | null = null;
+  const namedFromBelow = new Set<number>();
 
   rows.forEach((row, index) => {
     const inItemZone = index >= layout.itemsStart && index < lastRow;
-    const { candidate, diagnostic } = evaluateRow(row, index, layout, inItemZone);
+    const prefix = splitPrefixOf(rows[index - 1], layout.priceColumn);
+    let { candidate, diagnostic } = evaluateRow(row, index, layout, inItemZone, prefix);
+
+    // La fila "cantidad + precio" deja la cabecera de los articulos una fila
+    // mas arriba de lo que dice la columna: se reevalua como dentro de zona.
+    if (!candidate && prefix && index === layout.itemsStart) {
+      ({ candidate, diagnostic } = evaluateRow(row, index, layout, true, prefix));
+    }
+
+    // Fila con cantidad e importes pero sin nombre: el nombre va debajo.
+    //     7,000     2,20 €      15,40 €
+    //       Tercio con alcohol
+    const below = rows[index + 1];
+    if (
+      !candidate && below && diagnostic.reasons.includes('sin nombre legible') &&
+      diagnostic.reasons.includes('precio en la columna') && isNameContinuation(below, row, layout.medianHeight)
+    ) {
+      const retry = evaluateRow(row, index, layout, true, null, rowText(below));
+      if (retry.candidate) {
+        ({ candidate, diagnostic } = retry);
+        namedFromBelow.add(index + 1);
+      }
+    }
+
+    if (namedFromBelow.has(index)) {
+      diagnostic = { ...diagnostic, reasons: ['nombre del articulo de arriba'] };
+    } else if (!candidate && previous && previous.index === index - 1 && inItemZone && isNameContinuation(row, rows[index - 1], layout.medianHeight)) {
+      const item = previous.candidate.item;
+      item.name = cleanName(`${item.name} ${rowText(row)}`);
+      diagnostic = { ...diagnostic, reasons: ['continuacion del nombre anterior'] };
+      previous = { index, candidate: previous.candidate };
+    } else if (candidate) {
+      previous = { index, candidate };
+    }
+
     diagnostics.push(diagnostic);
     if (candidate) candidates.push(candidate);
   });
+
+  const roughSum = candidates.reduce((acc, c) => acc + c.item.totalPrice, 0);
+  const detectedTotal = chooseTotal(totalCandidates(rows, layout.priceColumn), roughSum);
 
   const reconciled = detectedTotal !== null ? reconcileWithTotal(candidates, detectedTotal) : candidates;
   const items = reconciled.map((c) => c.item);
