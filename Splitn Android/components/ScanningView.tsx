@@ -21,7 +21,7 @@ export const ScanningView: React.FC<ScanningViewProps> = ({ status, rechecking =
   if (error) {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md flex-col items-center justify-center px-6 text-center animate-fade-in">
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400">
+        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-warn-bg text-warn">
           <AlertTriangle className="h-8 w-8" aria-hidden="true" />
         </div>
         <h2 className="mb-2 text-xl font-bold">{t.scanning.failedTitle}</h2>

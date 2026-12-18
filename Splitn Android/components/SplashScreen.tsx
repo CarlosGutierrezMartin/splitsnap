@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronRight, WifiOff } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
+import { LogoMark } from './Logo';
 
 interface SplashScreenProps {
  onDone: () => void;
@@ -47,14 +48,8 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
     >
       <div className="flex w-72 flex-col items-center gap-7">
         <div className="splash-mark flex items-center gap-3">
-          <img
- src={`${import.meta.env.BASE_URL}logo.png`}
- alt=""
- width={48}
- height={48}
- className="block rounded-control"
-          />
-          <span className="text-3xl font-black leading-none tracking-[-0.03em]">Splitn</span>
+          <LogoMark size={48} />
+          <span className="text-4xl font-black leading-none tracking-[-0.04em]">Splitn</span>
         </div>
 
         <svg viewBox="0 0 120 150" className="block h-35 w-28" aria-hidden="true">
@@ -72,7 +67,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
  const last = i === LINE_DELAYS.length - 1;
             // La ultima linea sale en verde: es el total, el momento en que
             // el ticket pasa de leido a repartible.
- const fill = last ? 'var(--color-secondary)' :'var(--color-primary)';
+ const fill = last ? 'var(--color-ok)' :'var(--color-primary)';
  const opacity = last ? 1 : 0.7;
  const style = { animationDelay: `${delay}s` };
  return (
@@ -91,9 +86,9 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onDone }) => {
 
           <defs>
             <linearGradient id="splash-beam-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#2a7de1" stopOpacity="0" />
-              <stop offset="50%" stopColor="#2a7de1" stopOpacity="0.9" />
-              <stop offset="100%" stopColor="#2a7de1" stopOpacity="0" />
+              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0" />
+              <stop offset="50%" stopColor="var(--color-primary)" stopOpacity="0.9" />
+              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0" />
             </linearGradient>
           </defs>
           <rect

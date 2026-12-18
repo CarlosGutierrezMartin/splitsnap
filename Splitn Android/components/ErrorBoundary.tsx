@@ -43,7 +43,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
         <button
           type="button"
           onClick={() => this.setState({ error: null })}
-          className="min-h-11 rounded-control bg-primary px-5 font-semibold text-white"
+          className="min-h-12 rounded-full bg-primary px-6 font-bold text-on-primary"
         >
           Volver al inicio
         </button>

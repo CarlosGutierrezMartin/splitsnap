@@ -137,7 +137,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   exit={{ opacity: 0, height: 0, marginBottom: 0 }}
                   className={`rounded-card border bg-surface p-3 ${
                     uncertain
-                      ? 'border-amber-300 dark:border-amber-700/60'
+                      ? 'border-warn/40'
                       : 'border-line'
                   }`}
                 >
@@ -155,7 +155,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                       type="button"
                       onClick={() => onChange(items.filter((i) => i.id !== item.id))}
                       aria-label={`${t.common.delete}: ${item.name || t.review.newItem}`}
-                      className="rounded-lg p-2 text-ghost transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                      className="rounded-lg p-2 text-ghost transition-colors hover:bg-warn-bg hover:text-warn"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -185,7 +185,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   </div>
 
                   {uncertain && (
-                    <p className="mt-2 flex items-center gap-1.5 pl-2 text-xs text-amber-600 dark:text-amber-400">
+                    <p className="mt-2 flex items-center gap-1.5 pl-2 text-xs text-warn">
                       <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {t.review.lowConfidence}
                     </p>
@@ -222,7 +222,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
             dice si el ticket esta entero es que la suma cuadre con el total
             impreso, no el promedio de confianzas del lector. */}
         {verdict.level === 'balanced' && (
-          <p className="flex items-start gap-2 bg-emerald-50 p-4 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
+          <p className="flex items-start gap-2 bg-ok-bg p-4 text-sm font-semibold text-ok">
             <CircleCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             {t.review.verdictBalanced}
           </p>
@@ -241,8 +241,8 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
         )}
 
         {verdict.level === 'mismatch' && (
-          <div className="bg-amber-50 p-4 dark:bg-amber-950/30">
-            <p className="flex items-start gap-2 text-sm font-semibold text-amber-700 dark:text-amber-400">
+          <div className="bg-warn-bg p-4">
+            <p className="flex items-start gap-2 text-sm font-semibold text-warn">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {verdict.difference === null
                 ? t.review.verdictNothingRead
@@ -250,7 +250,7 @@ export const ReviewView: React.FC<ReviewViewProps> = ({
                   ? t.review.verdictMissing(formatEuros(Math.abs(verdict.difference)))
                   : t.review.verdictExtra(formatEuros(verdict.difference))}
             </p>
-            <p className="mt-1 pl-6 text-xs text-amber-600 dark:text-amber-500">
+            <p className="mt-1 pl-6 text-xs text-warn">
               {t.review.mismatchHint}
             </p>
           </div>

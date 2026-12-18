@@ -103,13 +103,13 @@ export const DiagnosticsView: React.FC<DiagnosticsViewProps> = ({ data, onClose 
             key={i}
             className={`rounded-control border p-3 ${
               row.accepted
-                ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20'
+                ? 'border-ok bg-ok-bg'
                 : 'border-line bg-surface'
             }`}
           >
             <div className="flex items-start gap-2">
               {row.accepted
-                ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
                 : <X className="mt-0.5 h-4 w-4 shrink-0 text-faint" aria-hidden="true" />}
               <span className="min-w-0 flex-1 break-words font-mono text-sm">{row.text || '—'}</span>
               <span className="shrink-0 rounded bg-hair px-1.5 py-0.5 text-xs font-bold tabular-nums">

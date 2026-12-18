@@ -5,63 +5,98 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Paleta semantica.
+ * Paleta semantica (ver DESIGN.md).
  *
- * Antes cada pantalla repetia el par "bg-white dark:bg-gray-900" a mano, y
- * bastaba olvidar la mitad oscura en un sitio para que ese sitio se viera
- * distinto al resto. Aqui el color se nombra por su papel (superficie,
- * linea, texto apagado) y el modo oscuro se resuelve una sola vez, abajo.
- * Cambiar un tono es cambiar una linea, y cambia en toda la app.
- *
- * Los valores claros son los mismos grises de Tailwind que ya usaban las
- * pantallas, asi que la migracion no altera lo que ya se veia bien.
+ * Casi monocromo a proposito: lo que importa en un reparto es "esto es mio"
+ * (tinta) frente a "esto es de otro" (gris). El color solo aparece con
+ * significado: verde cuando la suma cuadra, coral para lo que falta por
+ * repartir. Cada tono se nombra por su papel y el modo oscuro se resuelve
+ * una sola vez, abajo.
  */
 @theme {
-  --color-primary: #2a7de1;
-  /* Azul un paso mas oscuro: el texto sobre blanco dentro de la tarjeta
-     principal necesita mas contraste que el primario puro. */
-  --color-primary-deep: #1f66bd;
-  --color-secondary: #10b981;
+  /* Accion principal y "lo tuyo". En oscuro se invierte (claro sobre oscuro). */
+  --color-primary: #1b1d1f;
+  --color-primary-deep: #1b1d1f;
+  /* Texto sobre la accion principal. */
+  --color-on-primary: #ffffff;
+  /* Correcto: la suma cuadra, todo repartido. */
+  --color-secondary: #3f6b4e;
+  --color-ok: #3f6b4e;
+  --color-ok-bg: #e3ede4;
+  /* Pendiente o dudoso: lo que falta por repartir, lineas a revisar. */
+  --color-warn: #b4532f;
+  --color-warn-bg: #fbf0eb;
+  /* Lo que es de otra persona. */
+  --color-other: #e4e4df;
+  --color-other-ink: #55585d;
+  /* Mitad gris del logo. */
+  --color-mark: #c9c9c3;
 
-  --color-canvas: #f3f4f6;
+  --color-canvas: #f4f4f1;
   --color-surface: #ffffff;
-  --color-line: #e5e7eb;
-  --color-ink: #111827;
-  --color-muted: #6b7280;
-  --color-faint: #9ca3af;
-  --color-ghost: #d1d5db;
+  --color-line: #ececE8;
+  --color-ink: #1b1d1f;
+  --color-muted: #73767b;
+  --color-faint: #a3a6aa;
+  --color-ghost: #d6d6d0;
   /* Relleno tenue: fondos de barras de progreso y separadores. */
-  --color-hair: #f3f4f6;
+  --color-hair: #ececE8;
 
-  --radius-control: 14px;
-  --radius-card: 20px;
-  --radius-hero: 24px;
+  /* Redondeado generoso: controles en pildora, tarjetas muy suaves. */
+  --radius-control: 16px;
+  --radius-card: 28px;
+  --radius-hero: 28px;
 
-  /* La sombra va tenida de azul y desplazada hacia abajo para que la tarjeta
-     principal flote sobre el lienzo en vez de estar pegada a el. */
-  --shadow-hero: 0 14px 30px -12px rgba(42, 125, 225, 0.5);
+  --shadow-hero: none;
 
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Figtree", "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* El unico sitio donde se decide el modo oscuro. Las utilidades de Tailwind
-   apuntan a estas variables, asi que redefinirlas aqui repinta toda la app
-   sin tocar ni una pantalla. */
+/* El unico sitio donde se decide el modo oscuro. */
 .dark {
-  --color-canvas: #030712;
-  --color-surface: #111827;
-  --color-line: #1f2937;
-  --color-ink: #f9fafb;
-  --color-muted: #9ca3af;
-  --color-faint: #6b7280;
-  --color-ghost: #4b5563;
-  --color-hair: #1f2937;
+  --color-primary: #f2f2ef;
+  --color-primary-deep: #f2f2ef;
+  --color-on-primary: #1b1d1f;
+  --color-secondary: #8dbf9c;
+  --color-ok: #8dbf9c;
+  --color-ok-bg: #1f2b23;
+  --color-warn: #ee9a7a;
+  --color-warn-bg: #33221c;
+  --color-other: #2e3135;
+  --color-other-ink: #c9cbce;
+  --color-mark: #5a5d62;
+  --color-canvas: #111214;
+  --color-surface: #1b1d1f;
+  --color-line: #2a2c30;
+  --color-ink: #f2f2ef;
+  --color-muted: #9a9da2;
+  --color-faint: #6e7176;
+  --color-ghost: #3a3d42;
+  --color-hair: #24262a;
 }
 
-/* Geist auto-hospedada. Sin esto habria que pedirla a un CDN y la app
-   dejaria de renderizar bien sin conexion, que es justo lo que no queremos
-   en una PWA. */
+/* Figtree (SIL Open Font License, ver public/fonts/Figtree-OFL.txt),
+   auto-hospedada: la app no pide nada a servidores de terceros y sigue
+   viendose igual sin conexion. Geist queda de respaldo. */
+@font-face {
+  font-family: "Figtree";
+  src: url("/fonts/Figtree-latin.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Figtree";
+  src: url("/fonts/Figtree-latin-ext.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF;
+}
+
 @font-face {
   font-family: "Geist";
   src: url("/fonts/Geist-Variable.woff2") format("woff2");
@@ -81,6 +116,8 @@
   body {
     @apply bg-canvas text-ink antialiased;
     font-family: var(--font-sans);
+    /* Cifras de ancho fijo: los importes se alinean en columna. */
+    font-variant-numeric: tabular-nums;
     /* Respeta el notch y la barra de gestos cuando corre como app instalada. */
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);

@@ -28,10 +28,12 @@ export const TabBar: React.FC<TabBarProps> = ({ active, onChange }) => {
   return (
     <nav
       aria-label={t.tabs.label}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 px-4"
+      style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
     >
-      {/* El padding inferior respeta la barra de gestos del movil. */}
-      <ul className="mx-auto flex max-w-xl" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      {/* Barra flotante en pildora: la pestaña activa se marca con un
+          relleno gris, no con color. */}
+      <ul className="mx-auto flex max-w-sm gap-1 rounded-full bg-surface p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.25)] ring-1 ring-line">
         {tabs.map(({ id, icon: Icon, label }) => {
           const current = active === id;
           return (
@@ -40,12 +42,12 @@ export const TabBar: React.FC<TabBarProps> = ({ active, onChange }) => {
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={current ? 'page' : undefined}
-                className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 transition-colors ${
-                  current ? 'text-primary' : 'text-faint hover:text-ink'
+                className={`flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full transition-colors ${
+                  current ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'
                 }`}
               >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                <span className="text-[11px] font-semibold">{label}</span>
+                <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                <span className="text-[13px] font-bold">{label}</span>
               </button>
             </li>
           );

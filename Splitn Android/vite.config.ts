@@ -137,8 +137,8 @@ export default defineConfig({
         scope: base,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#f3f4f6',
-        theme_color: '#2a7de1',
+        background_color: '#f4f4f1',
+        theme_color: '#f4f4f1',
         categories: ['finance', 'utilities', 'productivity'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
