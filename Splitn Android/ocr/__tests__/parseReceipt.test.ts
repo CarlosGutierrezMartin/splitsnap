@@ -167,3 +167,34 @@ describe('parseReceipt', () => {
     expect(parseReceipt([])).toMatchObject({ items: [], detectedTotal: null });
   });
 });
+
+describe('nombres con confusiones del reconocedor', () => {
+  function ticket(nombre: string, unidad: string, importe: string): OcrLine[] {
+    return [
+      line('DESCRIPCION', 10, 100),
+      line('IMPORTE', 300, 100),
+      line(nombre, 10, 140),
+      line(unidad, 230, 140),
+      line(importe, 320, 140),
+      line('OTRO PLATO', 10, 170),
+      line('9,00', 230, 170),
+      line('9,00', 320, 170),
+      line('TOTAL', 10, 230),
+      line('9,00', 320, 230),
+    ];
+  }
+
+  it('devuelve la O a una palabra leida con un cero', () => {
+    const { items } = parseReceipt(ticket('2 RAC.1/2 M0RCILLA ARTESANA', '6,25', '12,50'));
+    expect(items[0]?.name).toBe('RAC.1/2 MORCILLA ARTESANA');
+  });
+
+  it('lee la cerveza 0,0 aunque el OCR vea letras o una theta', () => {
+    expect(parseReceipt(ticket('2 DOBLE O,O TOSTADA', '4,00', '8,00')).items[0]?.name).toBe('DOBLE 0,0 TOSTADA');
+    expect(parseReceipt(ticket('2 DOBLE θ,0 TOSTADA', '4,00', '8,00')).items[0]?.name).toBe('DOBLE 0,0 TOSTADA');
+  });
+
+  it('no toca los ceros de un nombre que si son cifras', () => {
+    expect(parseReceipt(ticket('1 AGUA 0,5L', '1,50', '1,50')).items[0]?.name).toBe('AGUA 0,5L');
+  });
+});

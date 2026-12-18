@@ -14,8 +14,11 @@
  * Exigir los dos decimales es deliberado: es lo que distingue un precio
  * ("2,50") de una cantidad ("2") en una linea como "2 CERVEZA 2,50 5,00".
  * Sin esa regla el parser confunde cantidades con precios constantemente.
+ *
+ * Se tolera un espacio tras el separador decimal ("6, 25"): el reconocedor
+ * lo mete a veces cuando la coma de la impresora termica sale gruesa.
  */
-export const MONEY_PATTERN = /-?\d{1,3}(?:[.,\s]\d{3})*[.,]\d{2}(?!\d)|-?\d+[.,]\d{2}(?!\d)/g;
+export const MONEY_PATTERN = /-?\d{1,3}(?:[.,\s]\d{3})*[.,] ?\d{2}(?!\d)|-?\d+[.,] ?\d{2}(?!\d)/g;
 
 export interface MoneyMatch {
   value: number;

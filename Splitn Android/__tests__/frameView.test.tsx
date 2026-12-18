@@ -67,3 +67,14 @@ describe('pantalla de encuadre', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 });
+
+describe('esquinas con teclado', () => {
+  it('las flechas mueven la esquina', () => {
+    renderFrame();
+    const se = screen.getAllByRole('slider', { name: /crop corner|esquina del recorte/i })[3]!;
+    expect(se.getAttribute('aria-valuenow')).toBe('100');
+    fireEvent.keyDown(se, { key: 'ArrowLeft' });
+    fireEvent.keyDown(se, { key: 'ArrowLeft' });
+    expect(se.getAttribute('aria-valuenow')).toBe('98');
+  });
+});

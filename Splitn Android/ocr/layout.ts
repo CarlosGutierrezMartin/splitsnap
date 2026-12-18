@@ -145,31 +145,56 @@ export function findPriceColumn(rows: OcrLine[][], medianHeight: number): Column
   return { center: mean(best), tolerance, support: best.length };
 }
 
+/**
+ * Busca una palabra clave como palabra entera, no como trozo de otra.
+ *
+ * Con `includes` a secas, "TIP" saltaba en "TIPICO", "IVA" en "DIVA" y
+ * "SERVICIO" en "PAN Y SERVICIOS", que es un articulo que se cobra.
+ */
+export function findKeyword(normalized: string, keywords: readonly string[]): string | undefined {
+  return keywords.find((keyword) => {
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?:^|[^A-Z0-9])${escaped}(?:$|[^A-Z0-9])`).test(normalized);
+  });
+}
+
 /** Palabras que marcan el pie del ticket. Solo se usan para acotar la zona. */
 const FOOTER_MARKERS = [
   'TOTAL', 'IMPORTE A PAGAR', 'A PAGAR', 'EFECTIVO', 'TARJETA', 'CAMBIO',
   'ENTREGADO', 'IVA', 'I.V.A', 'BASE IMPONIBLE', 'SUMA', 'TAX', 'VAT',
-  'CASH', 'CARD', 'CHANGE', 'SUBTOTAL',
+  'CASH', 'CARD', 'CHANGE', 'SUBTOTAL', 'CUOTA', 'IMPUESTOS', 'PENDIENTE',
+  'COBRO', 'COMENSAL', 'COMENSALES',
 ];
 
 /**
  * Encuentra donde acaba la lista de articulos.
  *
- * Se busca el marcador de pie mas alto que ademas lleve importe: un "Gracias
- * por su visita" al final no sirve para acotar, y la palabra "TOTAL" dentro
- * del nombre de un producto tampoco, porque ese producto no lleva el importe
- * en la posicion del pie.
+ * Es la primera fila, ya pasados los articulos, con una palabra de pie y
+ * algun importe. Se exige el importe porque un "IVA incluido" suelto o un
+ * "Gracias por su visita" no acotan nada, y se exige estar pasados los
+ * articulos para que un local llamado "Total Market S.L." no corte el
+ * ticket por arriba.
+ *
+ * El importe del pie NO tiene por que caer en la columna de los articulos:
+ * en muchos tickets el total va en letra grande o centrado, y exigir la
+ * columna dejaba sin pie el ticket y metia "PENDIENTE DE COBRO" como plato.
  */
 export function findFooterStart(rows: OcrLine[][], column: Column | null): number {
-  for (let i = 0; i < rows.length; i++) {
-    const text = normalize(rows[i]!.map((l) => l.text).join(' '));
-    if (!FOOTER_MARKERS.some((marker) => text.includes(marker))) continue;
+  let firstItem = 0;
+  if (column) {
+    const found = rows.findIndex((row) => rowPriceIn(row, column) !== null);
+    if (found >= 0) firstItem = found;
+  }
 
-    // Exigir importe en la columna es lo que distingue el pie de verdad de un
-    // local llamado "Total Market S.L.": el nombre del local no lleva precio
-    // alineado en la columna de importes.
-    const hasPrice = column ? rowPriceIn(rows[i]!, column) !== null : moneyCellsOf(rows[i]!).length > 0;
-    if (hasPrice) return i;
+  for (let i = firstItem + 1; i < rows.length; i++) {
+    const text = normalize(rows[i]!.map((l) => l.text).join(' '));
+    if (!findKeyword(text, FOOTER_MARKERS)) continue;
+    if (moneyCellsOf(rows[i]!).length > 0) return i;
+    // Hay tickets que ponen el importe en la linea de abajo ("TOTAL
+    // IMPORTE" y debajo "120,60"). Sin esto la zona de articulos seguia
+    // abierta y el pago o el camarero entraban como platos.
+    const next = rows[i + 1];
+    if (next && moneyCellsOf(next).length > 0 && !/[A-Za-z]/.test(normalize(next.map((l) => l.text).join(' ')))) return i;
   }
   return -1;
 }

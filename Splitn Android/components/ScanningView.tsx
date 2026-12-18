@@ -8,12 +8,14 @@ import type { OcrStatus } from '../ocr/types';
 
 interface ScanningViewProps {
   status: OcrStatus;
+  /** Segunda lectura en curso porque la primera no cuadraba. */
+  rechecking?: boolean;
   error: string | null;
   onRetry: () => void;
   onEnterManually: () => void;
 }
 
-export const ScanningView: React.FC<ScanningViewProps> = ({ status, error, onRetry, onEnterManually }) => {
+export const ScanningView: React.FC<ScanningViewProps> = ({ status, rechecking = false, error, onRetry, onEnterManually }) => {
   const { t } = useLanguage();
 
   if (error) {
@@ -57,7 +59,9 @@ export const ScanningView: React.FC<ScanningViewProps> = ({ status, error, onRet
           ? t.scanning.downloadingModel
           : status.phase === 'initializing'
             ? t.scanning.preparing
-            : t.scanning.reading}
+            : rechecking
+              ? t.scanning.rechecking
+              : t.scanning.reading}
       </h2>
 
       {downloading && (

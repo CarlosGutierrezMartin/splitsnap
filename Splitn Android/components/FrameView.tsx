@@ -21,6 +21,35 @@ const MIN_SIZE = 0.1;
 const FINE_STEP = 2;
 
 /**
+ * Alto de pantalla que ocupan la cabecera, el titulo, los botones de giro y
+ * la barra inferior. Lo que queda es lo que puede ocupar la foto.
+ */
+const RESERVED_HEIGHT = 330;
+
+/** Paso de las flechas del teclado al mover una esquina, en fraccion. */
+const KEY_STEP = 0.01;
+
+/** Desplaza una esquina del recorte sin salirse de la imagen ni encogerlo de mas. */
+export function moveCorner(s: CropRect, handle: Handle, dx: number, dy: number): CropRect {
+  let { x, y, width, height } = s;
+  if (handle === 'nw' || handle === 'sw') {
+    const nx = Math.max(0, Math.min(s.x + s.width - MIN_SIZE, s.x + dx));
+    width = s.x + s.width - nx;
+    x = nx;
+  } else {
+    width = Math.max(MIN_SIZE, Math.min(1 - s.x, s.width + dx));
+  }
+  if (handle === 'nw' || handle === 'ne') {
+    const ny = Math.max(0, Math.min(s.y + s.height - MIN_SIZE, s.y + dy));
+    height = s.y + s.height - ny;
+    y = ny;
+  } else {
+    height = Math.max(MIN_SIZE, Math.min(1 - s.y, s.height + dy));
+  }
+  return { x, y, width, height };
+}
+
+/**
  * Pantalla para ajustar la foto antes de leerla.
  *
  * Recortar al ticket multiplica la resolucion efectiva del detector, que
@@ -85,22 +114,7 @@ export const FrameView: React.FC<FrameViewProps> = ({ file, onConfirm, onCancel 
         };
       }
 
-      let { x, y, width, height } = s;
-      if (drag.handle === 'nw' || drag.handle === 'sw') {
-        const nx = Math.max(0, Math.min(s.x + s.width - MIN_SIZE, s.x + dx));
-        width = s.x + s.width - nx;
-        x = nx;
-      } else {
-        width = Math.max(MIN_SIZE, Math.min(1 - s.x, s.width + dx));
-      }
-      if (drag.handle === 'nw' || drag.handle === 'ne') {
-        const ny = Math.max(0, Math.min(s.y + s.height - MIN_SIZE, s.y + dy));
-        height = s.y + s.height - ny;
-        y = ny;
-      } else {
-        height = Math.max(MIN_SIZE, Math.min(1 - s.y, s.height + dy));
-      }
-      return { x, y, width, height };
+      return moveCorner(s, drag.handle, dx, dy);
     });
   }, []);
 
@@ -120,6 +134,18 @@ export const FrameView: React.FC<FrameViewProps> = ({ file, onConfirm, onCancel 
   };
 
   useEffect(() => endDrag, [endDrag]);
+
+  /** Mover una esquina con las flechas, para quien no puede arrastrar. */
+  const moveCornerByKey = (handle: Handle, event: React.KeyboardEvent) => {
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-KEY_STEP, 0], ArrowRight: [KEY_STEP, 0],
+      ArrowUp: [0, -KEY_STEP], ArrowDown: [0, KEY_STEP],
+    };
+    const step = delta[event.key];
+    if (!step) return;
+    event.preventDefault();
+    setCrop((c) => moveCorner(c, handle, step[0], step[1]));
+  };
 
   const confirm = async (): Promise<void> => {
     setWorking(true);
@@ -154,41 +180,52 @@ export const FrameView: React.FC<FrameViewProps> = ({ file, onConfirm, onCancel 
           el marco se dibujaria sobre una region distinta de la que se acaba
           recortando, y estarias recortando a ciegas.
 
-          Tampoco se limita el alto: con aspect-ratio y ancho fijo, un
-          max-height no encoge la caja, la recorta, y una zona recortada es
-          una zona que el marco no puede alcanzar. Antes eso que esconder
-          parte del ticket. */}
+          El alto no se limita con max-height: con aspect-ratio, eso no
+          encoge la caja sino que la corta, y una zona cortada es una zona
+          que el marco no puede alcanzar. Se limita el ancho, que encoge la
+          caja entera manteniendo la proporcion. */}
       <div className="flex justify-center">
         <div
           ref={areaRef}
-          style={bounds ? { aspectRatio: `${bounds.width} / ${bounds.height}` } : undefined}
-          className="relative w-full max-w-md touch-none select-none overflow-hidden rounded-card bg-gray-900"
+          style={bounds ? {
+            aspectRatio: `${bounds.width} / ${bounds.height}`,
+            // El ancho se limita para que la foto entera quepa en pantalla
+            // junto a los controles: si no, en un movil las esquinas de abajo
+            // quedan tapadas por la barra de confirmar y no se pueden mover.
+            width: `min(100%, calc((100dvh - ${RESERVED_HEIGHT}px) * ${bounds.width / bounds.height}))`,
+          } : undefined}
+          className="relative w-full max-w-md touch-none select-none"
         >
-          {url && (
-            <img
-              src={url}
-              alt={t.frame.title}
-              draggable={false}
-              onLoad={(e) => setNatural({
-                width: e.currentTarget.naturalWidth,
-                height: e.currentTarget.naturalHeight,
-              })}
-              style={{
-                transform: `translate(-50%, -50%) rotate(${degrees}deg)`,
-                width: bounds && natural ? `${(natural.width / bounds.width) * 100}%` : 'auto',
-              }}
-              className="absolute left-1/2 top-1/2 h-auto max-w-none"
-            />
-          )}
+          {/* Solo la foto y el sombreado se recortan a la caja. El marco va
+              fuera de este recorte: si no, con el marco pegado al borde media
+              zona tactil de cada esquina queda cortada y no responde. */}
+          <div className="absolute inset-0 overflow-hidden rounded-card bg-gray-900">
+            {url && (
+              <img
+                src={url}
+                alt={t.frame.title}
+                draggable={false}
+                onLoad={(e) => setNatural({
+                  width: e.currentTarget.naturalWidth,
+                  height: e.currentTarget.naturalHeight,
+                })}
+                style={{
+                  transform: `translate(-50%, -50%) rotate(${degrees}deg)`,
+                  width: bounds && natural ? `${(natural.width / bounds.width) * 100}%` : 'auto',
+                }}
+                className="absolute left-1/2 top-1/2 h-auto max-w-none"
+              />
+            )}
 
-          {/* Zona oscurecida fuera del marco, para que se vea qué se conserva. */}
-          <div
-            className="absolute inset-0"
-            style={{
-              background: 'rgba(0,0,0,0.55)',
-              clipPath: `polygon(0% 0%, 0% 100%, ${crop.x * 100}% 100%, ${crop.x * 100}% ${crop.y * 100}%, ${(crop.x + crop.width) * 100}% ${crop.y * 100}%, ${(crop.x + crop.width) * 100}% ${(crop.y + crop.height) * 100}%, ${crop.x * 100}% ${(crop.y + crop.height) * 100}%, ${crop.x * 100}% 100%, 100% 100%, 100% 0%)`,
-            }}
-          />
+            {/* Zona oscurecida fuera del marco, para que se vea qué se conserva. */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background: 'rgba(0,0,0,0.55)',
+                clipPath: `polygon(0% 0%, 0% 100%, ${crop.x * 100}% 100%, ${crop.x * 100}% ${crop.y * 100}%, ${(crop.x + crop.width) * 100}% ${crop.y * 100}%, ${(crop.x + crop.width) * 100}% ${(crop.y + crop.height) * 100}%, ${crop.x * 100}% ${(crop.y + crop.height) * 100}%, ${crop.x * 100}% 100%, 100% 100%, 100% 0%)`,
+              }}
+            />
+          </div>
 
           <div
             onPointerDown={startDrag('move')}
@@ -201,10 +238,10 @@ export const FrameView: React.FC<FrameViewProps> = ({ file, onConfirm, onCancel 
             {/* Areas tactiles de 44 px con la esquina dibujada dentro: el dedo
                 necesita sitio, pero la marca visual debe quedar fina. */}
             {([
-              ['nw', '-top-5 -left-5', 'top-3 left-3 border-t-4 border-l-4 rounded-tl'],
-              ['ne', '-top-5 -right-5', 'top-3 right-3 border-t-4 border-r-4 rounded-tr'],
-              ['sw', '-bottom-5 -left-5', 'bottom-3 left-3 border-b-4 border-l-4 rounded-bl'],
-              ['se', '-bottom-5 -right-5', 'bottom-3 right-3 border-b-4 border-r-4 rounded-br'],
+              ['nw', '-top-5 -left-5', 'top-5 left-5 border-t-4 border-l-4 rounded-tl'],
+              ['ne', '-top-5 -right-5', 'top-5 right-5 border-t-4 border-r-4 rounded-tr'],
+              ['sw', '-bottom-5 -left-5', 'bottom-5 left-5 border-b-4 border-l-4 rounded-bl'],
+              ['se', '-bottom-5 -right-5', 'bottom-5 right-5 border-b-4 border-r-4 rounded-br'],
             ] as const).map(([handle, position, mark]) => (
               <div
                 key={handle}
@@ -215,6 +252,7 @@ export const FrameView: React.FC<FrameViewProps> = ({ file, onConfirm, onCancel 
                 aria-valuemin={10}
                 aria-valuemax={100}
                 onPointerDown={(e) => { e.stopPropagation(); startDrag(handle)(e); }}
+                onKeyDown={(e) => moveCornerByKey(handle, e)}
                 className={`${handleStyle} ${position}`}
               >
                 <span className={`${corner} ${mark}`} />

@@ -19,7 +19,7 @@ import { Toast } from './components/Toast';
 import { useReceipt } from './hooks/useReceipt';
 import { useLanguage } from './contexts/LanguageContext';
 import { loadOcrEngine, onOcrStatus, scanReceipt } from './ocr/engine';
-import { parseReceipt } from './ocr/parseReceipt';
+import { scanWithFallback } from './ocr/scanWithFallback';
 import { shareSummary } from './lib/share';
 import {
   consumeInterruptedScan, describePhase, markScanFinished, markScanPhase, markScanStarted,
@@ -50,6 +50,7 @@ function App() {
   // carga del motor, asi que si luego se escanea ya esta todo listo.
   const [preparing, setPreparing] = useState(false);
   const [framing, setFraming] = useState<File | null>(null);
+  const [rechecking, setRechecking] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   // Datos del ultimo escaneo, para el banco de pruebas. Solo en memoria: no
@@ -94,20 +95,25 @@ function App() {
   }, []);
 
   const handleScan = useCallback(
-    async (file: Blob) => {
+    async (file: Blob, original: Blob | null = null) => {
       setScreen(AppState.SCANNING);
       setScanError(null);
+      setRechecking(false);
 
       markScanStarted();
       try {
-        const output = await scanReceipt(file);
+        // Si la lectura del recorte no cuadra con el total impreso, se repite
+        // con la foto original entera y se queda la que cuadre.
+        const { image, output, parsed } = await scanWithFallback(
+          file, original, scanReceipt, () => setRechecking(true),
+        );
 
         markScanPhase('parse');
-        const { items, detectedTotal, skewDegrees, diagnostics } = parseReceipt(output.lines);
+        const { items, detectedTotal, skewDegrees, diagnostics } = parsed;
 
         // Se guarda en memoria para el banco de pruebas. No va a disco: la
         // foto solo interesa mientras se revisa lo que se leyo de ella.
-        setLastScan({ image: file, output, rows: diagnostics, skewDegrees });
+        setLastScan({ image, output, rows: diagnostics, skewDegrees });
 
         markScanPhase('render');
         createReceipt(items, { detectedTotal, skewDegrees });
@@ -115,6 +121,7 @@ function App() {
       } catch (err) {
         setScanError(err instanceof Error ? err.message : String(err));
       } finally {
+        setRechecking(false);
         markScanFinished();
       }
     },
@@ -256,7 +263,7 @@ function App() {
         {screen === AppState.FRAME && framing && (
           <FrameView
             file={framing}
-            onConfirm={(framed) => { setFraming(null); void handleScan(framed); }}
+            onConfirm={(framed) => { const original = framing; setFraming(null); void handleScan(framed, original); }}
             onCancel={() => { setFraming(null); setScreen(AppState.CAPTURE); }}
           />
         )}
@@ -264,6 +271,7 @@ function App() {
         {screen === AppState.SCANNING && (
           <ScanningView
             status={ocrStatus}
+            rechecking={rechecking}
             error={scanError}
             onRetry={() => { setScanError(null); setScreen(AppState.CAPTURE); }}
             onEnterManually={startManualReceipt}
