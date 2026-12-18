@@ -23,11 +23,11 @@ const Row: React.FC<{
   const content = (
     <>
       <Icon
-        className={`h-5 w-5 shrink-0 ${danger ? 'text-red-500' : 'text-faint'}`}
+        className={`h-5 w-5 shrink-0 ${danger ? 'text-warn' : 'text-faint'}`}
         aria-hidden="true"
       />
       <span className="min-w-0 flex-1 text-left">
-        <span className={`block font-semibold ${danger ? 'text-red-600 dark:text-red-400' : ''}`}>
+        <span className={`block font-semibold ${danger ? 'text-warn' : ''}`}>
           {label}
         </span>
         {hint && <span className="block text-xs text-muted">{hint}</span>}
@@ -61,7 +61,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const { t, language, setLanguage } = useLanguage();
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-28 pt-6 animate-fade-in">
+    <div className="mx-auto w-full max-w-xl px-4 pb-32 pt-6 animate-fade-in">
       <h2 className="mb-5 text-2xl font-black tracking-tight">{t.tabs.settings}</h2>
 
       <section className="mb-4 divide-y divide-line overflow-hidden rounded-card bg-surface">

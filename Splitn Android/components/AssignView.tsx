@@ -90,25 +90,22 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 pb-32 animate-fade-in">
-      <header className="sticky top-0 z-30 -mx-4 mb-4 border-b border-line bg-canvas/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <Avatar name={participant.name} colorSeed={participant.colorSeed} />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">
-              {t.assign.selectingFor}
-            </p>
-            <p className="truncate text-lg font-bold leading-tight">{participant.name}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted">
-              {t.assign.yourShare}
-            </p>
-            <p className="text-2xl font-black tabular-nums text-primary">{formatEuros(myTotal)}</p>
-          </div>
+      <header className="mb-6 flex items-center gap-3 px-2 pt-6">
+        <Avatar name={participant.name} active />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-muted">{t.assign.selectingFor}</p>
+          <p className="truncate text-xl font-black leading-tight tracking-[-0.02em]">{participant.name}</p>
         </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="min-h-11 rounded-full px-3 text-[15px] font-medium text-muted transition-colors hover:text-ink"
+        >
+          {t.common.cancel}
+        </button>
       </header>
 
-      <ul className="space-y-2">
+      <ul className="rounded-card bg-surface px-2 py-1">
         {receipt.items.map((item) => {
           const instances = itemStates[item.id] ?? [];
           const available = instances.filter((instance) => !isFullyClaimed(instance)).length;
@@ -122,22 +119,16 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
           return (
             <li
               key={item.id}
-              className={`overflow-hidden rounded-card border transition-colors ${
-                mineHere > 0
-                  ? 'border-primary bg-surface ring-1 ring-primary/20'
-                  : exhausted
-                    ? 'border-line bg-hair opacity-60'
-                    : 'border-line bg-surface'
-              }`}
+              className={`overflow-hidden transition-opacity [&+&]:border-t [&+&]:border-line ${exhausted ? 'opacity-50' : ''}`}
             >
               <button
                 type="button"
                 onClick={() => setExpanded(isOpen ? null : item.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center gap-3 p-4 text-left"
+                className="flex min-h-16 w-full items-center gap-3 px-3 py-3.5 text-left"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-bold">{item.name}</p>
+                  <p className="truncate text-base font-bold">{item.name}</p>
                   <p className="mt-0.5 text-sm text-muted">
                     {formatEuros(item.unitPrice)}
                     {item.quantity > 1 && (
@@ -148,7 +139,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                   </p>
                 </div>
                 {mineHere > 0 && (
-                  <span className="rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white tabular-nums">
+                  <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-on-primary tabular-nums">
                     {mineHere.toFixed(2).replace(/\.?0+$/, '')}
                   </span>
                 )}
@@ -164,9 +155,8 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    className="border-t border-line"
                   >
-                    <div className="space-y-2 p-3">
+                    <div className="space-y-2 px-1 pb-3">
                       {instances.map((instance, index) => {
                         const mine = instance.claims[participantId] ?? 0;
                         const others = otherHolders(instance);
@@ -176,11 +166,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                         return (
                           <div
                             key={instance.instanceId}
-                            className={`rounded-control border p-3 ${
-                              mine > 0
-                                ? 'border-primary/40 bg-primary/5'
-                                : 'border-line'
-                            }`}
+                            className="rounded-[22px] bg-canvas p-3.5"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0">
@@ -210,7 +196,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                 la suelta. Asi se pueden coger 2 de 5, que con un
                                 unico boton de si/no era inexpresable. */}
                             {instance.totalParts > 1 && (
-                              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              <div className="mt-3 flex flex-wrap gap-1.5">
                                 {Array.from({ length: instance.totalParts }, (_, part) => {
                                   const isMine = part < mine;
                                   const takenByOther = !isMine && part < mine + (claimedParts(instance) - mine);
@@ -226,12 +212,12 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                       }
                                       aria-label={`${target}/${instance.totalParts}`}
                                       aria-pressed={isMine}
-                                      className={`flex h-10 min-w-10 flex-1 items-center justify-center rounded-lg text-sm font-bold transition-colors disabled:cursor-not-allowed ${
+                                      className={`flex h-10 min-w-10 flex-1 items-center justify-center rounded-full text-sm font-bold transition-colors disabled:cursor-not-allowed ${
                                         isMine
-                                          ? 'bg-primary text-white'
+                                          ? 'bg-primary text-on-primary'
                                           : takenByOther
-                                            ? 'bg-hair text-faint'
-                                            : 'border-2 border-dashed border-ghost text-faint'
+                                            ? 'bg-other text-other-ink'
+                                            : 'border-[1.5px] border-dashed border-ghost text-faint'
                                       }`}
                                     >
                                       {isMine ? <Check className="h-4 w-4" aria-hidden="true" /> : takenByOther ? '·' : '+'}
@@ -247,10 +233,10 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                   type="button"
                                   disabled={locked}
                                   onClick={() => mutate(item.id, index, togglePart(instance, participantId))}
-                                  className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-colors disabled:opacity-40 ${
+                                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-colors disabled:opacity-40 ${
                                     mine > 0
-                                      ? 'bg-primary text-white'
-                                      : 'bg-hair text-muted'
+                                      ? 'bg-primary text-on-primary'
+                                      : 'bg-surface text-ink'
                                   }`}
                                 >
                                   {mine > 0 && <Check className="h-4 w-4" aria-hidden="true" />}
@@ -259,7 +245,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                               )}
 
                               {instance.totalParts > 1 && (
-                                <span className="flex min-h-10 flex-1 items-center px-1 text-sm font-semibold text-muted">
+                                <span className="flex min-h-11 flex-1 items-center px-1 text-sm font-semibold text-muted">
                                   {t.assign.yourParts(mine, instance.totalParts)}
                                 </span>
                               )}
@@ -268,7 +254,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                 <button
                                   type="button"
                                   onClick={() => { setCustomParts(''); setSplitting({ itemId: item.id, index }); }}
-                                  className="flex min-h-10 items-center gap-1.5 rounded-lg bg-hair px-3 text-sm font-semibold text-muted"
+                                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-sm font-bold text-ink"
                                 >
                                   <Split className="h-4 w-4" aria-hidden="true" />
                                   {t.assign.splitUnit}
@@ -277,7 +263,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                 <button
                                   type="button"
                                   onClick={() => mutate(item.id, index, takeWholeUnit(instance, participantId))}
-                                  className="flex min-h-10 items-center rounded-lg bg-hair px-3 text-sm font-semibold text-muted"
+                                  className="flex min-h-11 items-center rounded-full bg-surface px-4 text-sm font-bold text-ink"
                                 >
                                   {t.assign.takeWhole}
                                 </button>
@@ -306,7 +292,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
             <motion.div
               initial={{ y: 40 }} animate={{ y: 0 }} exit={{ y: 40 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-hero bg-surface p-5"
+              className="w-full max-w-sm rounded-hero bg-surface p-6"
             >
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-lg font-bold">{t.assign.splitUnit}</h3>
@@ -320,7 +306,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                     key={parts}
                     type="button"
                     onClick={() => applySplit(parts)}
-                    className="aspect-square rounded-control bg-hair text-lg font-bold transition-colors hover:bg-primary hover:text-white"
+                    className="aspect-square rounded-full bg-other text-lg font-bold transition-colors hover:bg-primary hover:text-on-primary"
                   >
                     {parts}
                   </button>
@@ -341,7 +327,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                   }}
                   placeholder="…"
                   aria-label={t.assign.customParts}
-                  className="aspect-square w-full rounded-control border-2 border-dashed border-ghost bg-transparent text-center text-lg font-bold focus:border-primary focus:outline-none"
+                  className="aspect-square w-full rounded-full border-[1.5px] border-dashed border-ghost bg-transparent text-center text-lg font-bold focus:border-primary focus:outline-none"
                 />
               </div>
 
@@ -360,12 +346,20 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
         )}
       </AnimatePresence>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-canvas/95 p-4 backdrop-blur">
-        <div className="mx-auto flex max-w-xl gap-3">
-          <Button variant="outline" onClick={onCancel}>{t.common.cancel}</Button>
-          <Button fullWidth className="py-4 text-lg" onClick={() => onSave(itemStates)}>
+      {/* Barra flotante: cuanto le toca a quien elige y guardar. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 px-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto flex max-w-xl items-center gap-3 rounded-full bg-primary py-2 pl-6 pr-2 text-on-primary shadow-[0_12px_30px_-10px_rgba(0,0,0,0.35)]">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-medium opacity-60">{t.assign.yourShare}</p>
+            <p className="text-2xl font-black tracking-[-0.02em] tabular-nums">{formatEuros(myTotal)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSave(itemStates)}
+            className="min-h-12 rounded-full bg-canvas px-6 text-base font-bold text-ink transition-opacity hover:opacity-90"
+          >
             {t.assign.saveSelection}
-          </Button>
+          </button>
         </div>
       </div>
     </div>

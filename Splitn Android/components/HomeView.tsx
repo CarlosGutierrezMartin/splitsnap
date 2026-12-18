@@ -45,14 +45,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const galleryRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-28 animate-fade-in-up">
+    <div className="mx-auto w-full max-w-xl px-4 pb-32 pt-2 animate-fade-in-up">
       {/* Tarjeta principal: dice en una linea que hace la app y lleva dentro
           el boton de escanear, en vez de dejarlo suelto sobre el fondo. */}
-      <section className="rounded-hero bg-primary p-[22px] shadow-hero">
-        <p className="max-w-[18ch] text-[22px] font-extrabold leading-[29px] tracking-[-0.01em] text-white">
+      <section className="rounded-hero bg-primary p-6">
+        <p className="max-w-[18ch] text-[26px] font-black leading-[31px] tracking-[-0.02em] text-on-primary">
           {t.home.heroTitle}
         </p>
-        <p className="mb-[18px] mt-2 max-w-[30ch] text-[15px] font-semibold leading-[21px] text-white">
+        <p className="mb-6 mt-2.5 max-w-[30ch] text-[15px] font-medium leading-[21px] text-on-primary opacity-60">
           {t.capture.subtitle}
         </p>
 
@@ -61,7 +61,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             type="button"
             whileTap={{ scale: 0.97 }}
             onClick={onScan}
-            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2.5 rounded-control bg-white text-[17px] font-bold text-primary-deep transition-colors hover:bg-[#f0f6ff]"
+            className="inline-flex min-h-[52px] flex-1 items-center justify-center gap-2.5 rounded-full bg-canvas text-[17px] font-bold text-ink transition-opacity hover:opacity-90"
           >
             <Camera className="h-[22px] w-[22px]" aria-hidden="true" />
             {t.home.scanShort}
@@ -87,7 +87,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             whileTap={{ scale: 0.97 }}
             onClick={() => galleryRef.current?.click()}
             aria-label={t.capture.chooseFile}
-            className="inline-flex min-h-[52px] w-[52px] items-center justify-center rounded-control border border-white/70 bg-white/15 text-white transition-colors hover:bg-white/25"
+            className="inline-flex min-h-[52px] w-[52px] items-center justify-center rounded-full border-[1.5px] border-on-primary/30 text-on-primary transition-colors hover:bg-on-primary/10"
           >
             <Images className="h-[21px] w-[21px]" aria-hidden="true" />
           </motion.button>
@@ -107,10 +107,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
           type="button"
           onClick={onPrepareOffline}
           disabled={offline === 'downloading'}
-          className="mt-3 flex w-full items-center gap-3 rounded-card border border-line bg-surface p-3 text-left transition-colors hover:border-primary disabled:cursor-progress"
+          className="mt-3 flex w-full items-center gap-3 rounded-card bg-surface p-4 text-left transition-colors hover:bg-hair disabled:cursor-progress"
         >
           {offline === 'downloading'
-            ? <CloudDownload className="h-5 w-5 shrink-0 animate-pulse text-primary" aria-hidden="true" />
+            ? <CloudDownload className="h-5 w-5 shrink-0 animate-pulse text-ink" aria-hidden="true" />
             : <WifiOff className="h-5 w-5 shrink-0 text-faint" aria-hidden="true" />}
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">
@@ -123,8 +123,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </button>
       )}
 
-      <div className="mb-3 mt-7 flex items-baseline justify-between gap-2 px-0.5">
-        <h2 className="text-[13px] font-bold uppercase tracking-[0.08em] text-muted">
+      <div className="mb-3 mt-9 flex items-baseline justify-between gap-2 px-2">
+        <h2 className="text-lg font-black tracking-[-0.01em]">
           {t.home.recent}
         </h2>
         {history.length > 0 && (
@@ -139,7 +139,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           ))}
         </ul>
       ) : history.length === 0 ? (
-        <div className="rounded-card border-2 border-dashed border-ghost p-8 text-center">
+        <div className="rounded-card border-[1.5px] border-dashed border-ghost p-8 text-center">
           <Receipt className="mx-auto mb-3 h-10 w-10 text-ghost" aria-hidden="true" />
           <p className="font-semibold">{t.home.empty}</p>
           <p className="mt-1 text-sm text-muted">{t.home.emptyHint}</p>
@@ -166,16 +166,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden rounded-card border border-line bg-surface"
+                  className="overflow-hidden rounded-card bg-surface"
                 >
                   <button
                     type="button"
                     onClick={() => onOpen(receipt)}
-                    className="flex w-full items-center gap-3 px-3.5 pb-3 pt-4 text-left"
+                    className="flex w-full items-center gap-3 px-5 pb-3 pt-5 text-left"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-base font-bold">{receipt.name}</span>
-                      <span className="mt-0.5 block text-xs leading-4 text-muted">
+                      <span className="mt-1 block text-[13px] leading-4 text-muted">
                         {t.home.items(receipt.items.length)}
                         {receipt.participants.length > 0 && ` · ${t.home.people(receipt.participants.length)}`}
                         {` · ${formatWhen(receipt.updatedAt, language)}`}
@@ -185,14 +185,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <span className="block text-[17px] font-extrabold tabular-nums">
                         {formatEuros(totals.bill)}
                       </span>
-                      <span className="mt-0.5 block text-[11px] font-bold uppercase tracking-[0.04em] text-muted">
+                      <span className={`mt-1 block text-xs font-bold ${status === t.home.statusSettled ? 'text-ok' : status === t.home.statusUnsplit ? 'text-muted' : 'text-warn'}`}>
                         {status}
                       </span>
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-ghost" aria-hidden="true" />
                   </button>
 
-                  <div className="flex items-center gap-2.5 px-3.5 pb-3.5">
+                  <div className="flex items-center gap-2.5 px-5 pb-4">
                     <div className="flex shrink-0">
                       {receipt.participants.slice(0, MAX_FACES).map((participant, index) => (
                         <Avatar
@@ -204,9 +204,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         />
                       ))}
                     </div>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-hair">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-other">
                       <div
-                        className="h-full rounded-full bg-secondary transition-[width]"
+                        className="h-full rounded-full bg-primary transition-[width]"
                         style={{ width: `${totals.progress}%` }}
                       />
                     </div>
@@ -214,7 +214,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       onClick={() => onRename(receipt)}
                       aria-label={`${t.common.edit}: ${receipt.name}`}
-                      className="rounded-lg p-1.5 text-ghost transition-colors hover:bg-hair hover:text-primary"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-faint transition-colors hover:bg-hair hover:text-ink"
                     >
                       <Pencil className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -222,7 +222,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       onClick={() => onDelete(receipt.id)}
                       aria-label={`${t.common.delete}: ${receipt.name}`}
-                      className="rounded-lg p-1.5 text-ghost transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-950/40"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-faint transition-colors hover:bg-warn-bg hover:text-warn"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -234,7 +234,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </ul>
       )}
 
-      <p className="mt-6 flex items-center gap-1.5 px-0.5 text-xs text-faint">
+      <p className="mt-8 flex items-center gap-1.5 px-2 text-xs text-faint">
         <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {t.capture.privacy}
       </p>

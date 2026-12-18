@@ -214,7 +214,7 @@ function App() {
 
       <main>
         {screen === AppState.HOME && crashed && (
-          <div className="mx-4 mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+          <div className="mx-4 mt-4 rounded-xl bg-warn-bg p-3 text-sm text-warn">
             <p>{t.home.interruptedScan(describePhase(crashed.phase, language))}</p>
             {crashed.pixels !== undefined && (
               <p className="mt-1 text-xs opacity-80">

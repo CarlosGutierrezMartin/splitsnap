@@ -90,8 +90,8 @@ export const es: Translations = {
     verdictExtra: (amount) => `Sobran ${amount}: hay alguna línea de más`,
     verdictUncertainLines: (count) =>
       count === 1
-        ? '1 línea marcada en ámbar: compruébala.'
-        : `${count} líneas marcadas en ámbar: compruébalas.`,
+        ? '1 línea marcada para revisar: compruébala.'
+        : `${count} líneas marcadas para revisar: compruébalas.`,
     straightened: (degrees) => `Se corrigió una inclinación de ${degrees}°`,
     lowConfidence: 'Lectura dudosa, compruébalo',
     continueToSplit: 'Repartir',
@@ -260,7 +260,7 @@ export const en: Translations = {
     verdictMissing: (amount) => `${amount} still missing`,
     verdictExtra: (amount) => `${amount} too much: there is an extra line`,
     verdictUncertainLines: (count) =>
-      count === 1 ? '1 line flagged in amber: check it.' : `${count} lines flagged in amber: check them.`,
+      count === 1 ? '1 line flagged for review: check it.' : `${count} lines flagged for review: check them.`,
     straightened: (degrees) => `Corrected a ${degrees}° tilt`,
     lowConfidence: 'Uncertain reading, please check',
     continueToSplit: 'Split',

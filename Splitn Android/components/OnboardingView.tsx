@@ -40,7 +40,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({ onDone }) => {
             transition={{ duration: 0.2 }}
             className="flex flex-col items-center"
           >
-            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-hero bg-primary/10 text-primary">
+            <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-other text-ink">
               <Icon className="h-9 w-9" aria-hidden="true" />
             </div>
             <h2 className="mb-3 text-2xl font-black tracking-tight">{current.title}</h2>

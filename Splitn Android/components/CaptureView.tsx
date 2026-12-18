@@ -20,9 +20,9 @@ export const CaptureView: React.FC<CaptureViewProps> = ({ onSelect }) => {
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl px-4 pb-28 pt-6 animate-fade-in">
+    <div className="mx-auto w-full max-w-xl px-4 pb-32 pt-6 animate-fade-in">
       <header className="mb-6 text-center">
-        <h2 className="text-2xl font-black tracking-tight">{t.capture.title}</h2>
+        <h2 className="text-3xl font-black tracking-[-0.03em]">{t.capture.title}</h2>
         <p className="mt-1 text-muted">{t.capture.subtitle}</p>
       </header>
 
@@ -30,9 +30,9 @@ export const CaptureView: React.FC<CaptureViewProps> = ({ onSelect }) => {
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
         onDragLeave={(e) => { e.preventDefault(); setDragging(false); }}
         onDrop={(e) => { e.preventDefault(); setDragging(false); handleFiles(e.dataTransfer.files); }}
-        className={`mb-6 flex aspect-[4/5] w-full flex-col items-center justify-center rounded-hero border-4 border-dashed transition-colors ${
+        className={`mb-6 flex aspect-[4/5] w-full flex-col items-center justify-center rounded-hero border-[1.5px] border-dashed transition-colors ${
           dragging
-            ? 'border-primary bg-primary/5'
+            ? 'border-primary bg-hair'
             : 'border-ghost bg-surface'
         }`}
       >
@@ -65,7 +65,7 @@ export const CaptureView: React.FC<CaptureViewProps> = ({ onSelect }) => {
       </div>
 
       <section className="mt-8 rounded-card bg-surface p-5">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-muted">
+        <h3 className="mb-3 flex items-center gap-2 text-base font-bold">
           <Lightbulb className="h-4 w-4" aria-hidden="true" />
           {t.capture.tips}
         </h3>

@@ -90,7 +90,7 @@ export const InstallPrompt: React.FC = () => {
           className="fixed inset-x-0 bottom-0 z-50 p-4"
         >
           <div className="mx-auto flex max-w-xl items-start gap-3 rounded-card border border-line bg-surface p-4 shadow-xl">
-            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary">
+            <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-other text-ink">
               {showIosHint ? <Share className="h-5 w-5" aria-hidden="true" /> : <Download className="h-5 w-5" aria-hidden="true" />}
             </div>
             <div className="min-w-0 flex-1">
