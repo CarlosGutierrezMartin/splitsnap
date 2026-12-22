@@ -4,11 +4,12 @@ import { Check, ChevronDown, Split, X } from 'lucide-react';
 import { MAX_PARTS } from '../lib/split';
 import { Button } from './Button';
 import { Avatar } from './Avatar';
+import { PartPicker } from './PartPicker';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatEuros } from '../ocr/money';
 import {
-  claimedParts, freeParts, isFullyClaimed, setInstanceParts, setParticipantParts,
-  takeWholeUnit, togglePart,
+  claimedParts, freeParts, isFullyClaimed, minPartsFor, othersParts, ownSlots,
+  setInstanceParts, setParticipantParts, takeWholeUnit, togglePart,
 } from '../lib/split';
 import type { ItemInstance, Receipt } from '../types';
 
@@ -33,7 +34,7 @@ const SPLIT_OPTIONS = [2, 3, 4, 5];
  * cancelar sin dejar el reparto a medias.
  */
 export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, onSave, onCancel }) => {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const participant = receipt.participants.find((p) => p.id === participantId);
 
   const [itemStates, setItemStates] = useState<Record<string, ItemInstance[]>>(() =>
@@ -42,6 +43,9 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<{ itemId: string; index: number } | null>(null);
   const [customParts, setCustomParts] = useState('');
+  // Que casillas concretas toco la persona. Es solo presentacion: el reparto
+  // guarda cuantas partes, no cuales.
+  const [slots, setSlots] = useState<Record<string, number[]>>({});
 
   const myTotal = useMemo(() => {
     let total = 0;
@@ -66,15 +70,17 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
     });
   };
 
-  /** Nombre de quien ocupa una parte, para que se vea con quién se comparte. */
+  const splitTarget = splitting ? itemStates[splitting.itemId]?.[splitting.index] : undefined;
+  const minParts = splitTarget ? minPartsFor(splitTarget, participantId) : 2;
+
   /** Un denominador escrito a mano solo vale si es un entero en rango. */
   const isValidParts = (raw: string): boolean => {
     const value = Number(raw);
-    return Number.isInteger(value) && value >= 2 && value <= MAX_PARTS;
+    return Number.isInteger(value) && value >= minParts && value <= MAX_PARTS;
   };
 
   const applySplit = (parts: number): void => {
-    if (!splitting || !Number.isFinite(parts) || parts < 2) return;
+    if (!splitting || !Number.isInteger(parts) || parts < minParts || parts > MAX_PARTS) return;
     const instance = itemStates[splitting.itemId]?.[splitting.index];
     if (instance) {
       mutate(splitting.itemId, splitting.index, setInstanceParts(instance, parts, participantId));
@@ -82,6 +88,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
     setSplitting(null);
   };
 
+  /** Nombre de quien ocupa una parte, para que se vea con quién se comparte. */
   const otherHolders = (instance: ItemInstance): string[] =>
     Object.keys(instance.claims)
       .filter((id) => id !== participantId)
@@ -140,7 +147,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                 </div>
                 {mineHere > 0 && (
                   <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-primary px-2 text-xs font-bold text-on-primary tabular-nums">
-                    {mineHere.toFixed(2).replace(/\.?0+$/, '')}
+                    {mineHere.toLocaleString(language, { maximumFractionDigits: 2 })}
                   </span>
                 )}
                 <ChevronDown
@@ -174,7 +181,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                   {item.quantity > 1 ? t.assign.unit(index + 1) : item.name}
                                   {instance.totalParts > 1 && (
                                     <span className="ml-1.5 text-xs font-normal text-muted">
-                                      · {t.assign.splitInto(instance.totalParts)}
+                                      · {t.assign.inParts(instance.totalParts)}
                                     </span>
                                   )}
                                 </p>
@@ -196,34 +203,16 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                 la suelta. Asi se pueden coger 2 de 5, que con un
                                 unico boton de si/no era inexpresable. */}
                             {instance.totalParts > 1 && (
-                              <div className="mt-3 flex flex-wrap gap-1.5">
-                                {Array.from({ length: instance.totalParts }, (_, part) => {
-                                  const isMine = part < mine;
-                                  const takenByOther = !isMine && part < mine + (claimedParts(instance) - mine);
-                                  const target = isMine ? part : part + 1;
-
-                                  return (
-                                    <button
-                                      key={part}
-                                      type="button"
-                                      disabled={takenByOther}
-                                      onClick={() =>
-                                        mutate(item.id, index, setParticipantParts(instance, participantId, target))
-                                      }
-                                      aria-label={`${target}/${instance.totalParts}`}
-                                      aria-pressed={isMine}
-                                      className={`flex h-10 min-w-10 flex-1 items-center justify-center rounded-full text-sm font-bold transition-colors disabled:cursor-not-allowed ${
-                                        isMine
-                                          ? 'bg-primary text-on-primary'
-                                          : takenByOther
-                                            ? 'bg-other text-other-ink'
-                                            : 'border-[1.5px] border-dashed border-ghost text-faint'
-                                      }`}
-                                    >
-                                      {isMine ? <Check className="h-4 w-4" aria-hidden="true" /> : takenByOther ? '·' : '+'}
-                                    </button>
-                                  );
-                                })}
+                              <div className="mt-3">
+                                <PartPicker
+                                  total={instance.totalParts}
+                                  others={othersParts(instance, participantId)}
+                                  mine={ownSlots(instance, participantId, slots[`${item.id}:${index}`])}
+                                  onChange={(next) => {
+                                    setSlots((current) => ({ ...current, [`${item.id}:${index}`]: next }));
+                                    mutate(item.id, index, setParticipantParts(instance, participantId, next.length));
+                                  }}
+                                />
                               </div>
                             )}
 
@@ -260,13 +249,24 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                   {t.assign.splitUnit}
                                 </button>
                               ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => mutate(item.id, index, takeWholeUnit(instance, participantId))}
-                                  className="flex min-h-11 items-center rounded-full bg-surface px-4 text-sm font-bold text-ink"
-                                >
-                                  {t.assign.takeWhole}
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => { setCustomParts(''); setSplitting({ itemId: item.id, index }); }}
+                                    aria-label={t.assign.changeParts}
+                                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface px-3.5 text-sm font-bold text-ink"
+                                  >
+                                    <Split className="h-4 w-4" aria-hidden="true" />
+                                    {t.assign.change}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => mutate(item.id, index, takeWholeUnit(instance, participantId))}
+                                    className="flex min-h-11 items-center rounded-full bg-surface px-3.5 text-sm font-bold text-ink"
+                                  >
+                                    {t.assign.takeWhole}
+                                  </button>
+                                </>
                               )}
                             </div>
                           </div>
@@ -295,7 +295,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
               className="w-full max-w-sm rounded-hero bg-surface p-6"
             >
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-lg font-bold">{t.assign.splitUnit}</h3>
+                <h3 className="text-lg font-bold">{t.assign.howManyParts}</h3>
                 <button type="button" onClick={() => setSplitting(null)} aria-label={t.common.close} className="p-1 text-faint">
                   <X className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -305,8 +305,12 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                   <button
                     key={parts}
                     type="button"
+                    disabled={parts < minParts}
+                    aria-pressed={splitTarget?.totalParts === parts}
                     onClick={() => applySplit(parts)}
-                    className="aspect-square rounded-full bg-other text-lg font-bold transition-colors hover:bg-primary hover:text-on-primary"
+                    className={`aspect-square rounded-full text-lg font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                      splitTarget?.totalParts === parts ? 'bg-primary text-on-primary' : 'bg-other'
+                    }`}
                   >
                     {parts}
                   </button>
@@ -318,7 +322,7 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                 <input
                   type="number"
                   inputMode="numeric"
-                  min={2}
+                  min={minParts}
                   max={MAX_PARTS}
                   value={customParts}
                   onChange={(e) => setCustomParts(e.target.value)}
@@ -330,6 +334,12 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                   className="aspect-square w-full rounded-full border-[1.5px] border-dashed border-ghost bg-transparent text-center text-lg font-bold focus:border-primary focus:outline-none"
                 />
               </div>
+
+              {splitTarget && otherHolders(splitTarget).length > 0 && (
+                <p className="mt-3 text-sm text-muted">
+                  {t.assign.othersKeep(otherHolders(splitTarget).join(', '))}
+                </p>
+              )}
 
               <Button
                 fullWidth

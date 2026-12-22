@@ -3,6 +3,7 @@ import {
   createItemStates, computeTotals, togglePart, setInstanceParts, takeWholeUnit,
   splitRemainderEvenly, removeParticipantClaims, breakdownFor, freeParts, isFullyClaimed,
   MAX_PARTS, setParticipantParts,
+  minPartsFor, ownSlots,
 } from '../split';
 import type { ParsedItem, Participant, Receipt } from '../../types';
 
@@ -244,5 +245,45 @@ describe('reclamar varias partes de la misma unidad', () => {
     const original = { instanceId: 0, totalParts: 5, claims: {} };
     expect(setParticipantParts(original, 'p1', 2)).not.toBe(original);
     expect(original.claims).toEqual({});
+  });
+});
+
+describe('cambiar en cuántas partes se divide', () => {
+  const unidad = { instanceId: 0, totalParts: 5, claims: { carlos: 1, yo: 2 } };
+
+  it('conserva las partes de los demás y las propias', () => {
+    expect(setInstanceParts(unidad, 6, 'yo')).toMatchObject({ totalParts: 6, claims: { carlos: 1, yo: 2 } });
+  });
+
+  it('recorta lo propio si ya no cabe, nunca lo ajeno', () => {
+    expect(setInstanceParts(unidad, 2, 'yo')).toMatchObject({ totalParts: 2, claims: { carlos: 1, yo: 1 } });
+  });
+
+  it('no asigna una parte a quien corrige sin haber cogido ninguna', () => {
+    const result = setInstanceParts({ instanceId: 0, totalParts: 5, claims: { carlos: 1 } }, 4, 'yo');
+    expect(result.claims).toEqual({ carlos: 1 });
+  });
+
+  it('no baja de lo que ya tienen los demás', () => {
+    const llena = { instanceId: 0, totalParts: 5, claims: { carlos: 2, ana: 1 } };
+    expect(minPartsFor(llena, 'yo')).toBe(3);
+    expect(setInstanceParts(llena, 2, 'yo')).toMatchObject({ totalParts: 3, claims: { carlos: 2, ana: 1 } });
+  });
+});
+
+describe('casillas propias', () => {
+  const unidad = { instanceId: 0, totalParts: 5, claims: { carlos: 1, yo: 1 } };
+
+  it('van detrás de las ajenas', () => {
+    expect(ownSlots(unidad, 'yo')).toEqual([1]);
+  });
+
+  it('se quedan donde se tocaron', () => {
+    expect(ownSlots(unidad, 'yo', [3])).toEqual([3]);
+  });
+
+  it('se recolocan si lo recordado ya no encaja', () => {
+    expect(ownSlots({ ...unidad, totalParts: 3 }, 'yo', [4])).toEqual([1]);
+    expect(ownSlots(unidad, 'yo', [2, 3])).toEqual([1]);
   });
 });

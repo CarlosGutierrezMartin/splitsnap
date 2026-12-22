@@ -119,7 +119,9 @@
     /* Cifras de ancho fijo: los importes se alinean en columna. */
     font-variant-numeric: tabular-nums;
     /* Respeta el notch y la barra de gestos cuando corre como app instalada. */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    /* El margen de arriba lo pone cada cabecera (ver Navbar): si lo pusiera el
+       body, la cabecera fija se meteria debajo de la hora al hacer scroll. */
+    padding: 0 env(safe-area-inset-right)
       env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
 
