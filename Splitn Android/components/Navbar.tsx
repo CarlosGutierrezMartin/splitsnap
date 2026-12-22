@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Languages, Moon, Pencil, Sun } from 'lucide-react';
+import { ArrowLeft, CircleHelp, Languages, Moon, Pencil, Sun } from 'lucide-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { LogoMark } from './Logo';
@@ -9,18 +9,23 @@ interface NavbarProps {
   onBack?: (() => void) | undefined;
   /** Si se pasa, el titulo se convierte en el boton de renombrar. */
   onEditTitle?: (() => void) | undefined;
+  /** Abre la guia de uso. */
+  onHelp: () => void;
 }
 
 /** Control redondo de la cabecera: mismo tamaño y mismo trato para todos. */
 const PILL =
   'flex h-10 items-center bg-surface text-muted transition-colors hover:text-ink';
 
-export const Navbar: React.FC<NavbarProps> = ({ title, onBack, onEditTitle }) => {
+export const Navbar: React.FC<NavbarProps> = ({ title, onBack, onEditTitle, onHelp }) => {
   const { theme, toggleTheme } = useTheme();
   const { t, language, setLanguage } = useLanguage();
 
   return (
-    <nav className="sticky top-0 z-40 bg-canvas/90 backdrop-blur">
+    <nav
+      className="sticky top-0 z-40 bg-canvas/90 backdrop-blur"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
       <div className="mx-auto flex h-16 max-w-xl items-center gap-2.5 px-5">
         {onBack ? (
           <button
@@ -60,13 +65,26 @@ export const Navbar: React.FC<NavbarProps> = ({ title, onBack, onEditTitle }) =>
 
         <button
           type="button"
-          onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
-          aria-label={t.settings.language}
-          className={`${PILL} gap-1.5 rounded-full px-2.5 text-[11px] font-bold uppercase tracking-[0.06em]`}
+          onClick={onHelp}
+          aria-label={t.onboarding.help}
+          className={`${PILL} w-10 shrink-0 justify-center rounded-full`}
         >
-          <Languages className="h-3.5 w-3.5" aria-hidden="true" />
-          {language}
+          <CircleHelp className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>
+
+        {/* Dentro de un ticket el idioma cede su sitio a la ayuda, para no
+            comerse el nombre. Sigue en el inicio y en los ajustes. */}
+        {!onBack && (
+          <button
+            type="button"
+            onClick={() => setLanguage(language === 'es' ? 'en' : 'es')}
+            aria-label={t.settings.language}
+            className={`${PILL} gap-1.5 rounded-full px-2.5 text-[11px] font-bold uppercase tracking-[0.06em]`}
+          >
+            <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+            {language}
+          </button>
+        )}
 
         <button
           type="button"

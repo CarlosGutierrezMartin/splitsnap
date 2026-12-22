@@ -68,17 +68,43 @@ describe('presentación de bienvenida', () => {
     expect(await screen.findByText(/never leaves your phone|no sale de tu móvil/i)).toBeTruthy();
   });
 
+  const siguiente = () => fireEvent.click(screen.getByRole('button', { name: /^next$|^siguiente$/i }));
+
   it('avanza paso a paso hasta poder empezar', async () => {
     renderApp();
+    await screen.findByText(/take a photo of the receipt|haz una foto del ticket/i);
     // Los pasos entran y salen con animacion, asi que hay que esperarlos.
-    fireEvent.click(await screen.findByRole('button', { name: /^next$|^siguiente$/i }));
-    expect(await screen.findByText(/check what was read|revisa lo leído/i)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /^next$|^siguiente$/i }));
-    expect(await screen.findByText(/split it with anyone|reparte entre quien quieras/i)).toBeTruthy();
+    for (const titulo of [
+      /check what was read|revisa lo leído/i,
+      /add the people|añade a la gente/i,
+      /pick what they had|elige lo que ha tomado/i,
+      /divide what was shared|divide lo compartido/i,
+    ]) {
+      siguiente();
+      expect(await screen.findByRole('heading', { name: titulo })).toBeTruthy();
+    }
 
     fireEvent.click(screen.getByRole('button', { name: /get started|empezar/i }));
     await waitFor(() => expect(within(screen.getByRole('main')).getByRole('button', { name: /^(scan|escanear)$/i })).toBeTruthy());
+  });
+
+  it('deja volver al paso anterior', async () => {
+    renderApp();
+    await screen.findByText(/take a photo of the receipt|haz una foto del ticket/i);
+    expect(screen.queryByRole('button', { name: /^back$|^atrás$/i })).toBeNull();
+    siguiente();
+    await screen.findByRole('heading', { name: /check what was read|revisa lo leído/i });
+    fireEvent.click(screen.getByRole('button', { name: /^back$|^atrás$/i }));
+    expect(await screen.findByRole('heading', { name: /take a photo of the receipt|haz una foto del ticket/i })).toBeTruthy();
+  });
+
+  it('se vuelve a abrir desde el botón de ayuda y se cierra', async () => {
+    localStorage.setItem('splitn:onboarded', '1');
+    renderApp();
+    fireEvent.click(await screen.findByRole('button', { name: /^help$|^ayuda$/i }));
+    const guia = await screen.findByRole('dialog');
+    fireEvent.click(within(guia).getByRole('button', { name: /^close$|^cerrar$/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('se puede saltar', async () => {

@@ -165,20 +165,59 @@ export function togglePart(
   return { ...instance, claims };
 }
 
+/** Partes de una unidad que tienen los demas. */
+export function othersParts(instance: ItemInstance, participantId: string): number {
+  return claimedParts(instance) - (instance.claims[participantId] ?? 0);
+}
+
 /**
- * Cambia en cuantas partes se divide una unidad.
+ * Casillas que ocupa una persona en una unidad partida.
  *
- * Los repartos previos se descartan: mantenerlos produciria fracciones sin
- * sentido como "2 partes de 1". A cambio, quien parte se queda una parte,
- * que es lo que quiere el 99% de las veces.
+ * El reparto solo guarda cuantas partes tiene cada cual, no cuales. Las de
+ * los demas se pintan siempre al principio; las propias se quedan donde se
+ * tocaron (`remembered`) mientras sigan encajando, y si no, se colocan
+ * seguidas detras de las ajenas.
+ */
+export function ownSlots(
+  instance: ItemInstance,
+  participantId: string,
+  remembered: number[] = [],
+): number[] {
+  const mine = instance.claims[participantId] ?? 0;
+  const first = othersParts(instance, participantId);
+  const fits =
+    remembered.length === mine &&
+    remembered.every((slot) => slot >= first && slot < instance.totalParts);
+  return fits ? remembered : Array.from({ length: mine }, (_, i) => first + i);
+}
+
+/** Minimo de partes posible sin quitarle a nadie las que ya ha cogido. */
+export function minPartsFor(instance: ItemInstance, participantId: string): number {
+  return Math.max(2, othersParts(instance, participantId));
+}
+
+/**
+ * Cambia en cuantas partes se divide una unidad, este ya partida o no.
+ *
+ * Los demas conservan las partes que tenian: corregir un 5 por un 6 no puede
+ * borrar en silencio lo que otra persona ya eligio. Lo propio se recorta a lo
+ * que quede. Al partir por primera vez, quien parte se queda una parte, que
+ * es lo que quiere el 99% de las veces.
  */
 export function setInstanceParts(
   instance: ItemInstance,
   parts: number,
   participantId: string,
 ): ItemInstance {
-  const totalParts = Math.max(1, Math.min(MAX_PARTS, Math.round(parts)));
-  return { ...instance, totalParts, claims: { [participantId]: 1 } };
+  const others = othersParts(instance, participantId);
+  const totalParts = Math.max(1, others, Math.min(MAX_PARTS, Math.round(parts)));
+  const wanted = instance.totalParts === 1 ? 1 : instance.claims[participantId] ?? 0;
+  const mine = Math.min(wanted, totalParts - others);
+
+  const claims = { ...instance.claims };
+  if (mine > 0) claims[participantId] = mine;
+  else delete claims[participantId];
+  return { ...instance, totalParts, claims };
 }
 
 /** Asigna la unidad entera a un participante, descartando repartos previos. */

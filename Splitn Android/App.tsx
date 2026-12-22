@@ -11,7 +11,7 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { RenameDialog } from './components/RenameDialog';
 import { InstallPrompt } from './components/InstallPrompt';
 import { TabBar, type Tab } from './components/TabBar';
-import { OnboardingView } from './components/OnboardingView';
+import { OnboardingView, type GuideStep } from './components/OnboardingView';
 import { SplashScreen } from './components/SplashScreen';
 import { SettingsView } from './components/SettingsView';
 import { DiagnosticsView, type ScanDiagnostics } from './components/DiagnosticsView';
@@ -26,6 +26,16 @@ import {
 } from './lib/crashReport';
 import { AppState, type ParsedItem, type Receipt } from './types';
 import type { OcrStatus } from './ocr/types';
+
+/** Paso de la guia que explica la pantalla en la que se pide ayuda. */
+function guideStepFor(screen: AppState): GuideStep {
+  switch (screen) {
+    case AppState.REVIEW: return 'review';
+    case AppState.SPLIT: return 'people';
+    case AppState.ASSIGN: return 'pick';
+    default: return 'scan';
+  }
+}
 
 function App() {
   const { t, language } = useLanguage();
@@ -72,6 +82,9 @@ function App() {
   const [onboarded, setOnboarded] = useState(() => {
     try { return localStorage.getItem('splitn:onboarded') === '1'; } catch { return true; }
   });
+
+  // La guia abierta desde el boton de ayuda, y por que paso empieza.
+  const [help, setHelp] = useState<GuideStep | null>(null);
 
   useEffect(() => onOcrStatus(setOcrStatus), []);
 
@@ -209,6 +222,7 @@ function App() {
       <Navbar
         title={screen === AppState.HOME ? undefined : receipt?.name}
         onBack={back}
+        onHelp={() => setHelp(guideStepFor(screen))}
         onEditTitle={receipt && screen !== AppState.HOME ? () => setPendingRename(receipt) : undefined}
       />
 
@@ -337,6 +351,10 @@ function App() {
         onSave={(name) => { if (pendingRename) void renameReceipt(pendingRename.id, name); }}
         onCancel={() => setPendingRename(null)}
       />
+
+      {/* Encima de la pantalla y no en su lugar: pedir ayuda a mitad de elegir
+          no puede perder lo que aun no se ha guardado. */}
+      {help && <OnboardingView initialStep={help} asHelp onDone={() => setHelp(null)} />}
 
       <Toast message={toast} onDismiss={() => setToast(null)} />
 
