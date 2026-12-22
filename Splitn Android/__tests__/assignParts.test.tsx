@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { AssignView } from '../components/AssignView';
 import { LanguageProvider } from '../contexts/LanguageContext';
 import type { ItemInstance, Receipt } from '../types';
@@ -57,5 +57,30 @@ describe('partes de una unidad compartida', () => {
     fireEvent.click(screen.getByRole('button', { name: /change how many|cambiar en cuántas/i }));
     fireEvent.click(screen.getByRole('button', { name: '4' }));
     expect(guardar()).toMatchObject({ totalParts: 4, claims: { carlos: 1, yo: 2 } });
+  });
+
+  const entero = () => fireEvent.click(screen.getByRole('button', { name: /^(whole|entero)$/i }));
+
+  it('pregunta antes de quitar a otra persona su parte', async () => {
+    const { guardar } = abrir({ carlos: 1, yo: 1 });
+    entero();
+    const aviso = await screen.findByRole('dialog');
+    expect(aviso.textContent).toContain('Carlos');
+    fireEvent.click(within(aviso).getByRole('button', { name: /cancel/i }));
+    expect(guardar()).toMatchObject({ totalParts: 5, claims: { carlos: 1, yo: 1 } });
+  });
+
+  it('lo asigna entero al confirmar', async () => {
+    const { guardar } = abrir({ carlos: 1 });
+    entero();
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /assign whole|asignar entero/i }));
+    expect(guardar()).toMatchObject({ totalParts: 1, claims: { yo: 1 } });
+  });
+
+  it('no pregunta si nadie más tiene parte', () => {
+    const { guardar } = abrir({ yo: 1 });
+    entero();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(guardar()).toMatchObject({ totalParts: 1, claims: { yo: 1 } });
   });
 });

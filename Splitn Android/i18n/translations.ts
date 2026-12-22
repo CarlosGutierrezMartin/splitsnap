@@ -138,6 +138,9 @@ export interface Translations {
     inParts: (parts: number) => string;
     change: string;
     changeParts: string;
+    takeWholeTitle: string;
+    takeWholeBody: (others: string, me: string) => string;
+    takeWholeConfirm: string;
     howManyParts: string;
     othersKeep: (names: string) => string;
     part: (index: number, total: number) => string;

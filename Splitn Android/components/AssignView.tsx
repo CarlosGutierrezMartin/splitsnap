@@ -4,6 +4,7 @@ import { Check, ChevronDown, Split, X } from 'lucide-react';
 import { MAX_PARTS } from '../lib/split';
 import { Button } from './Button';
 import { Avatar } from './Avatar';
+import { ConfirmDialog } from './ConfirmDialog';
 import { PartPicker } from './PartPicker';
 import { useLanguage } from '../contexts/LanguageContext';
 import { formatEuros } from '../ocr/money';
@@ -42,6 +43,8 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
   );
   const [expanded, setExpanded] = useState<string | null>(null);
   const [splitting, setSplitting] = useState<{ itemId: string; index: number } | null>(null);
+  // Unidad que se quiere entera aunque otra persona ya tiene parte.
+  const [taking, setTaking] = useState<{ itemId: string; index: number; names: string } | null>(null);
   const [customParts, setCustomParts] = useState('');
   // Que casillas concretas toco la persona. Es solo presentacion: el reparto
   // guarda cuantas partes, no cuales.
@@ -68,6 +71,11 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
       updated[index] = next;
       return { ...current, [itemId]: updated };
     });
+  };
+
+  const takeWhole = (target: { itemId: string; index: number }): void => {
+    const instance = itemStates[target.itemId]?.[target.index];
+    if (instance) mutate(target.itemId, target.index, takeWholeUnit(instance, participantId));
   };
 
   const splitTarget = splitting ? itemStates[splitting.itemId]?.[splitting.index] : undefined;
@@ -261,7 +269,11 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => mutate(item.id, index, takeWholeUnit(instance, participantId))}
+                                    onClick={() => {
+                                      // Quedarselo entero borra lo de los demas: se pregunta antes.
+                                      if (others.length > 0) setTaking({ itemId: item.id, index, names: others.join(', ') });
+                                      else takeWhole({ itemId: item.id, index });
+                                    }}
                                     className="flex min-h-11 items-center rounded-full bg-surface px-3.5 text-sm font-bold text-ink"
                                   >
                                     {t.assign.takeWhole}
@@ -280,6 +292,16 @@ export const AssignView: React.FC<AssignViewProps> = ({ receipt, participantId, 
           );
         })}
       </ul>
+
+      <ConfirmDialog
+        open={taking !== null}
+        title={t.assign.takeWholeTitle}
+        description={taking ? t.assign.takeWholeBody(taking.names, participant.name) : undefined}
+        confirmLabel={t.assign.takeWholeConfirm}
+        destructive
+        onConfirm={() => { if (taking) takeWhole(taking); setTaking(null); }}
+        onCancel={() => setTaking(null)}
+      />
 
       {/* Selector de en cuántas partes se divide una unidad. */}
       <AnimatePresence>
